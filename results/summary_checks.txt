@@ -1,0 +1,12 @@
+Lowest RMSE overall: GB / NARX_d0_o1 = 21.264
+Highest R2 overall: GB / NARX_d0_o1 = 0.9362
+Highest IA overall: GB / NARX_d0_o1 = 0.9833
+Highest RMSE overall: XGB / NARX_d24_o24 = 23.596
+Fastest training: XGB / NARX_d0_o1 = 0.29s
+Best config for LSTM: NARX_d0_o1 (RMSE 21.666); no-NARX RMSE 22.684
+Best config for RF: NARX_d0_o1 (RMSE 21.853); no-NARX RMSE 22.113
+Best config for ET: NARX_d0_o24 (RMSE 21.764); no-NARX RMSE 21.852
+Best config for GB: NARX_d0_o1 (RMSE 21.264); no-NARX RMSE 21.384
+Best config for XGB: NARX_d0_o1 (RMSE 22.394); no-NARX RMSE 22.976
+Best config for XGBRF: NARX_d24_o24 (RMSE 21.958); no-NARX RMSE 22.133
+XGBRF vs XGB RMSE (no NARX): 22.133 vs 22.976

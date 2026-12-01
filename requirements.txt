@@ -1,0 +1,7 @@
+# Versions below are the ones used to produce the results in this project.
+numpy>=2.0
+pandas>=2.2
+scikit-learn>=1.5
+xgboost>=2.0          # tested with 3.4.1 (XGBRFRegressor prints a deprecation warning in 3.x)
+tensorflow-cpu>=2.16  # tested with 2.21.0 (use "tensorflow" if tensorflow-cpu is not available)
+matplotlib>=3.8
