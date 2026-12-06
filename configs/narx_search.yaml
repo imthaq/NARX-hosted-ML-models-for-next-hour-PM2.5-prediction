@@ -1,0 +1,98 @@
+space:
+  d:
+  - 0
+  - 1
+  - 2
+  - 4
+  - 8
+  - 12
+  - 24
+  q:
+  - 1
+  - 3
+  - 6
+  - 12
+  - 24
+variables:
+- Iws
+- Ir
+- TEMP
+- PRES
+- DEWP
+- Is
+- cbwd
+fixed:
+  none:
+    Iws:
+    - 0
+    - 24
+    Ir:
+    - 0
+    - 24
+  NARX_d0_o1:
+    Iws:
+    - 0
+    - 1
+    Ir:
+    - 0
+    - 1
+  NARX_d0_o24:
+    Iws:
+    - 0
+    - 24
+    Ir:
+    - 0
+    - 24
+  NARX_d8_o1:
+    Iws:
+    - 8
+    - 1
+    Ir:
+    - 8
+    - 1
+  NARX_d24_o24:
+    Iws:
+    - 24
+    - 24
+    Ir:
+    - 24
+    - 24
+selected:
+  absolute:
+    Iws:
+    - 4
+    - 1
+    Ir:
+    - 4
+    - 3
+    DEWP:
+    - 0
+    - 6
+    Is:
+    - 0
+    - 6
+    cbwd:
+    - 2
+    - 6
+  residual:
+    Iws:
+    - 8
+    - 6
+    Ir:
+    - 4
+    - 24
+    TEMP:
+    - 8
+    - 12
+    DEWP:
+    - 0
+    - 3
+    Is:
+    - 8
+    - 3
+    cbwd:
+    - 0
+    - 3
+    PRES:
+    - 0
+    - 6

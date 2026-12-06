@@ -1,7 +1,10 @@
-# Versions below are the ones used to produce the results in this project.
 numpy>=2.0
 pandas>=2.2
 scikit-learn>=1.5
-xgboost>=2.0          # tested with 3.4.1 (XGBRFRegressor prints a deprecation warning in 3.x)
-tensorflow-cpu>=2.16  # tested with 2.21.0 (use "tensorflow" if tensorflow-cpu is not available)
+xgboost>=2.0
+tensorflow>=2.16     # tensorflow-cpu is fine for CPU-only sessions; Kaggle/Colab GPU images already include it
 matplotlib>=3.8
+scipy>=1.11
+shap>=0.45
+pyyaml>=6.0
+jinja2>=3.1          # needed by DataFrame.to_latex

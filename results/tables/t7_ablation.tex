@@ -1,0 +1,36 @@
+\begin{tabular}{llrrl}
+\toprule
+model & step & RMSE & n\_common & policy \\
+\midrule
+LSTM & baseline & 21.919 & 8661 & drop \\
+LSTM & +residual & 21.483 & 8661 & drop \\
+LSTM & +per-variable & 29.541 & 8661 & drop \\
+LSTM & +gap policy & 21.919 & 8661 & drop \\
+LSTM & +all & 21.700 & 8661 & drop \\
+RF & baseline & 23.788 & 8661 & drop \\
+RF & +residual & 21.444 & 8661 & drop \\
+RF & +per-variable & 23.282 & 8661 & drop \\
+RF & +gap policy & 22.094 & 8661 & impute \\
+RF & +all & 21.142 & 8661 & impute \\
+ET & baseline & 22.079 & 8661 & drop \\
+ET & +residual & 21.495 & 8661 & drop \\
+ET & +per-variable & 21.474 & 8661 & drop \\
+ET & +gap policy & 21.953 & 8661 & impute \\
+ET & +all & 21.204 & 8661 & impute \\
+GB & baseline & 21.736 & 8661 & drop \\
+GB & +residual & 21.523 & 8661 & drop \\
+GB & +per-variable & 21.574 & 8661 & drop \\
+GB & +gap policy & 21.535 & 8661 & impute \\
+GB & +all & 21.405 & 8661 & impute \\
+XGB & baseline & 23.172 & 8661 & drop \\
+XGB & +residual & 22.244 & 8661 & drop \\
+XGB & +per-variable & 23.021 & 8661 & drop \\
+XGB & +gap policy & 23.172 & 8661 & drop \\
+XGB & +all & 21.738 & 8661 & drop \\
+XGBRF & baseline & 22.745 & 8661 & drop \\
+XGBRF & +residual & 21.612 & 8661 & drop \\
+XGBRF & +per-variable & 23.051 & 8661 & drop \\
+XGBRF & +gap policy & 22.745 & 8661 & drop \\
+XGBRF & +all & 21.339 & 8661 & drop \\
+\bottomrule
+\end{tabular}

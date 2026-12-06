@@ -1,0 +1,18 @@
+\begin{tabular}{lllrr}
+\toprule
+model & target & best\_fixed & RMSE\_fixed & RMSE\_PV \\
+\midrule
+LSTM & absolute & NARX\_d8\_o1 & 21.826 & 31.646 \\
+LSTM & residual & NARX\_d0\_o1 & 21.415 & 21.559 \\
+RF & absolute & NARX\_d0\_o24 & 23.413 & 23.177 \\
+RF & residual & NARX\_d0\_o24 & 21.346 & 21.226 \\
+ET & absolute & NARX\_d0\_o24 & 21.641 & 21.447 \\
+ET & residual & NARX\_d0\_o24 & 21.437 & 21.227 \\
+GB & absolute & NARX\_d0\_o1 & 21.736 & 21.574 \\
+GB & residual & NARX\_d0\_o24 & 21.427 & 21.520 \\
+XGB & absolute & NARX\_d24\_o24 & 22.885 & 23.021 \\
+XGB & residual & NARX\_d0\_o1 & 22.244 & 21.738 \\
+XGBRF & absolute & NARX\_d0\_o1 & 22.835 & 22.688 \\
+XGBRF & residual & NARX\_d0\_o1 & 21.656 & 21.348 \\
+\bottomrule
+\end{tabular}

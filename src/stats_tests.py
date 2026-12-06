@@ -1,0 +1,70 @@
+"""Diebold-Mariano test (squared errors, Newey-West HAC variance) + moving-block bootstrap CI for RMSE differences.
+Runs on saved P2 predictions (policy drop, h=1, first seed). Output: results/tables/dm_tests.csv"""
+import os, sys, itertools
+import numpy as np, pandas as pd
+from scipy import stats
+sys.path.insert(0, os.path.dirname(__file__))
+
+
+def nw_var(d, L):
+    n = len(d); dm = d - d.mean(); s = dm @ dm / n
+    for l in range(1, L + 1):
+        s += 2 * (1 - l / (L + 1)) * (dm[l:] @ dm[:-l]) / n
+    return max(s / n, 1e-12)
+
+
+def dm_test(e1, e2, L=24):
+    d = e1 ** 2 - e2 ** 2
+    stat = d.mean() / np.sqrt(nw_var(d, L))
+    return float(stat), float(2 * (1 - stats.norm.cdf(abs(stat))))     # stat<0 => model 1 has lower squared error
+
+
+def block_bootstrap(e1, e2, block=24, B=1000, seed=0):
+    rng = np.random.default_rng(seed); n = len(e1); nb = int(np.ceil(n / block))
+    diffs = np.empty(B)
+    for b in range(B):
+        idx = (rng.integers(0, n - block + 1, nb)[:, None] + np.arange(block)[None, :]).ravel()[:n]
+        diffs[b] = np.sqrt(np.mean(e1[idx] ** 2)) - np.sqrt(np.mean(e2[idx] ** 2))
+    return float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))
+
+
+def load(row):
+    z = np.load(row["pred_path"]); return z["y"], z["p"], z["tidx"]
+
+
+def main():
+    R = pd.read_csv("results/all_results.csv")
+    R = R[(R.protocol == "P2") & (R.policy == "drop") & (R.horizon == 1) & R.pred_path.notna()]
+    R = R[R.seed == R.groupby("model")["seed"].transform("min")].copy()
+    R["id"] = R["model"] + "|" + R["setting"] + "|" + R["target"]
+    R = R.set_index("id")
+    pairs = []
+    pers = "PERSIST|none|absolute"
+    for i in R.index:
+        if i != pers and pers in R.index: pairs.append((i, pers))
+    for i in R.index:                                                    # residual vs absolute, same model/setting
+        if i.endswith("|residual") and i.replace("|residual", "|absolute") in R.index:
+            pairs.append((i, i.replace("|residual", "|absolute")))
+    for m in R["model"].unique():                                        # PV vs best fixed (same model, target)
+        for t in ["absolute", "residual"]:
+            sub = R[(R.model == m) & (R.target == t)]
+            fx, pv = sub[sub.setting != "PV"], sub[sub.setting == "PV"]
+            if len(fx) and len(pv): pairs.append((pv["RMSE"].idxmin(), fx["RMSE"].idxmin()))
+    top = R[~R.model.isin(["PERSIST", "SNAIVE"])].nsmallest(5, "RMSE").index   # top-5 pairwise
+    pairs += list(itertools.combinations(top, 2))
+    out = []
+    for a, b in dict.fromkeys(pairs):
+        ya, pa, ta = load(R.loc[a]); yb, pb, tb = load(R.loc[b])
+        assert np.array_equal(ta, tb), f"different test rows: {a} vs {b}"
+        ea, eb = pa - ya, pb - yb
+        s, p = dm_test(ea, eb); lo, hi = block_bootstrap(ea, eb)
+        out.append({"A": a, "B": b, "RMSE_A": R.loc[a, "RMSE"], "RMSE_B": R.loc[b, "RMSE"],
+                    "diff": R.loc[a, "RMSE"] - R.loc[b, "RMSE"], "DM_stat": s, "p_value": p,
+                    "boot_lo": lo, "boot_hi": hi, "significant_5pct": bool(p < 0.05)})
+    os.makedirs("results/tables", exist_ok=True)
+    pd.DataFrame(out).to_csv("results/tables/dm_tests.csv", index=False)
+    print(f"{len(out)} pairs written to results/tables/dm_tests.csv")
+
+
+if __name__ == "__main__":
+    main()
