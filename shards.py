@@ -29,6 +29,11 @@ SHARDS = {
  "S9a": [f"{R} --shard S9a --models {T4} GB --settings PV --policies strict impute --targets residual"],
  "S9b": [f"{R} --shard S9b --models LSTM --settings PV --policies strict impute --targets residual"],
  "S10": [f"{R} --shard S10 --models {T4} GB LSTM --protocols P0 {BOTH} --skip-phase1"],   # last: only P0 rows Phase 1 did not cover
+ # ---- post-run additions (cheap, run after the main shards; see RUN_GUIDE section 10) ----
+ # S11: persistence / seasonal-naive / ridge on the paper protocol P0 (10 folds, seconds). Needed for skill-vs-persistence on P0.
+ "S11": [f"{R} --shard S11 --models PERSIST SNAIVE RIDGE --protocols P0 --settings {FIX} {BOTH}"],
+ # S12: diagnostic for the LSTM + PV + absolute failure: LSTM with inputs clipped to +-5 sigma (LSTMC), P2, 3 seeds, 9 fits.
+ "S12": [f"{R} --shard S12 --models LSTMC --protocols P2 --settings NARX_d0_o1 NARX_d8_o1 PV --targets absolute --seeds 42 43 44"],
 }
 def _gb(shard, extra, settings=FIX.split()):          # GB is single-threaded: one process per setting
     return [f"{R} --shard {shard}_{k} --models GB --settings {k} {extra} --n-jobs 1" for k in settings]

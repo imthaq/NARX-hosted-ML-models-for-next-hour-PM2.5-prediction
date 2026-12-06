@@ -1,15 +1,21 @@
-\begin{tabular}{llrrrrrrr}
+\begin{tabular}{lllrrrrrrr}
 \toprule
-model & setting & RMSE & MAE & R2 & IA & skill & shift\_lag & train\_time\_s \\
+model & setting & selection & RMSE & MAE & R2 & IA & skill & shift\_lag & train\_time\_s \\
 \midrule
-PERSIST & none & 22.136 & 11.959 & 0.944 & 0.986 & 0.000 & 1.000 & 0.005 \\
-SNAIVE & none & 100.198 & 68.058 & -0.148 & 0.667 & -3.526 & 6.000 & 0.004 \\
-RIDGE & none & 21.751 & 11.991 & 0.946 & 0.986 & 0.017 & 1.000 & 0.108 \\
-LSTM & NARX\_d8\_o1 & 21.826 & 11.967 & 0.946 & 0.986 & 0.014 & 1.000 & 25.682 \\
-RF & NARX\_d0\_o24 & 23.413 & 12.368 & 0.937 & 0.984 & -0.058 & 1.000 & 63.852 \\
-ET & NARX\_d0\_o24 & 21.641 & 12.044 & 0.946 & 0.986 & 0.022 & 1.000 & 20.635 \\
-GB & NARX\_d0\_o1 & 21.736 & 12.073 & 0.946 & 0.986 & 0.018 & 1.000 & 24.938 \\
-XGB & NARX\_d24\_o24 & 22.885 & 12.617 & 0.940 & 0.984 & -0.034 & 1.000 & 0.979 \\
-XGBRF & NARX\_d0\_o1 & 22.835 & 12.274 & 0.940 & 0.984 & -0.032 & 1.000 & 0.643 \\
+PERSIST & none & - & 22.136 & 11.959 & 0.944 & 0.986 & 0.000 & 1.000 & 0.005 \\
+SNAIVE & none & - & 100.198 & 68.058 & -0.148 & 0.667 & -3.526 & 6.000 & 0.004 \\
+RIDGE & none & - & 21.751 & 11.991 & 0.946 & 0.986 & 0.017 & 1.000 & 0.108 \\
+LSTM & NARX\_d8\_o1 & oracle best fixed (test) & 21.826 & 11.967 & 0.946 & 0.986 & 0.014 & 1.000 & 25.682 \\
+RF & NARX\_d0\_o24 & oracle best fixed (test) & 23.413 & 12.368 & 0.937 & 0.984 & -0.058 & 1.000 & 63.852 \\
+ET & NARX\_d0\_o24 & oracle best fixed (test) & 21.641 & 12.044 & 0.946 & 0.986 & 0.022 & 1.000 & 20.635 \\
+GB & NARX\_d0\_o1 & oracle best fixed (test) & 21.736 & 12.073 & 0.946 & 0.986 & 0.018 & 1.000 & 24.938 \\
+XGB & NARX\_d24\_o24 & oracle best fixed (test) & 22.885 & 12.617 & 0.940 & 0.984 & -0.034 & 1.000 & 0.979 \\
+XGBRF & NARX\_d0\_o1 & oracle best fixed (test) & 22.835 & 12.274 & 0.940 & 0.984 & -0.032 & 1.000 & 0.643 \\
+ET & NARX\_d0\_o1 & pre-specified NARX\_d0\_o1 & 21.983 & 12.184 & 0.945 & 0.985 & 0.007 & 1.000 & 9.706 \\
+GB & NARX\_d0\_o1 & pre-specified NARX\_d0\_o1 & 21.736 & 12.073 & 0.946 & 0.986 & 0.018 & 1.000 & 24.938 \\
+LSTM & NARX\_d0\_o1 & pre-specified NARX\_d0\_o1 & 21.921 & 12.396 & 0.945 & 0.986 & 0.010 & 1.000 & 25.653 \\
+RF & NARX\_d0\_o1 & pre-specified NARX\_d0\_o1 & 23.676 & 12.452 & 0.936 & 0.983 & -0.070 & 1.000 & 31.996 \\
+XGB & NARX\_d0\_o1 & pre-specified NARX\_d0\_o1 & 23.172 & 12.610 & 0.939 & 0.984 & -0.047 & 1.000 & 0.878 \\
+XGBRF & NARX\_d0\_o1 & pre-specified NARX\_d0\_o1 & 22.835 & 12.274 & 0.940 & 0.984 & -0.032 & 1.000 & 0.643 \\
 \bottomrule
 \end{tabular}

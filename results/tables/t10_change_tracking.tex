@@ -1,0 +1,30 @@
+\begin{tabular}{lllrrrrr}
+\toprule
+model & target & setting & corr\_change & RMSE\_rapid & RMSE\_rapid\_persist & RMSE\_calm & RMSE\_calm\_persist \\
+\midrule
+LSTM & absolute & NARX\_d0\_o1 & 0.223 & 60.252 & 62.812 & 11.144 & 9.962 \\
+LSTM & absolute & PV & 0.119 & 65.159 & 62.812 & 22.162 & 9.962 \\
+LSTM & residual & NARX\_d0\_o1 & 0.262 & 59.766 & 62.812 & 10.476 & 9.962 \\
+LSTM & residual & PV & 0.263 & 58.999 & 62.812 & 11.422 & 9.962 \\
+RF & absolute & NARX\_d0\_o1 & 0.182 & 60.492 & 62.812 & 14.698 & 9.962 \\
+RF & absolute & PV & 0.212 & 59.629 & 62.812 & 14.186 & 9.962 \\
+RF & residual & NARX\_d0\_o1 & 0.277 & 58.625 & 62.812 & 11.097 & 9.962 \\
+RF & residual & PV & 0.310 & 57.337 & 62.812 & 11.381 & 9.962 \\
+ET & absolute & NARX\_d0\_o1 & 0.244 & 59.021 & 62.812 & 12.193 & 9.962 \\
+ET & absolute & PV & 0.296 & 57.725 & 62.812 & 11.681 & 9.962 \\
+ET & residual & NARX\_d0\_o1 & 0.269 & 58.730 & 62.812 & 11.144 & 9.962 \\
+ET & residual & PV & 0.302 & 57.827 & 62.812 & 11.153 & 9.962 \\
+GB & absolute & NARX\_d0\_o1 & 0.226 & 59.892 & 62.812 & 10.964 & 9.962 \\
+GB & absolute & PV & 0.240 & 59.549 & 62.812 & 10.818 & 9.962 \\
+GB & residual & NARX\_d0\_o1 & 0.251 & 59.590 & 62.812 & 10.680 & 9.962 \\
+GB & residual & PV & 0.275 & 58.279 & 62.812 & 11.462 & 9.962 \\
+XGB & absolute & NARX\_d0\_o1 & 0.195 & 61.149 & 62.812 & 13.220 & 9.962 \\
+XGB & absolute & PV & 0.219 & 60.231 & 62.812 & 13.403 & 9.962 \\
+XGB & residual & NARX\_d0\_o1 & 0.241 & 58.580 & 62.812 & 12.754 & 9.962 \\
+XGB & residual & PV & 0.297 & 57.611 & 62.812 & 12.272 & 9.962 \\
+XGBRF & absolute & NARX\_d0\_o1 & 0.145 & 61.714 & 62.812 & 12.047 & 9.962 \\
+XGBRF & absolute & PV & 0.122 & 62.156 & 62.812 & 12.430 & 9.962 \\
+XGBRF & residual & NARX\_d0\_o1 & 0.227 & 59.812 & 62.812 & 10.738 & 9.962 \\
+XGBRF & residual & PV & 0.270 & 58.884 & 62.812 & 10.711 & 9.962 \\
+\bottomrule
+\end{tabular}

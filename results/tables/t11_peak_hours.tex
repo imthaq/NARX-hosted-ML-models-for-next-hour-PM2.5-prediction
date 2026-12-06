@@ -1,0 +1,11 @@
+\begin{tabular}{lllrrrrr}
+\toprule
+label & model & setting & 75-150 & <75 & >150 & rest & top5\% \\
+\midrule
+LSTM-abs & LSTM & NARX\_d8\_o1 & 19.564 & 15.087 & 35.305 & 19.716 & 46.185 \\
+LSTM-res & LSTM & NARX\_d24\_o24 & 19.451 & 14.562 & 34.795 & 19.394 & 45.203 \\
+PERSIST & PERSIST & none & 20.297 & 15.357 & 35.400 & 20.354 & 43.880 \\
+tree-abs & ET & PV & 18.793 & 14.598 & 35.370 & 19.030 & 48.349 \\
+tree-res & RF & PV & 19.030 & 14.096 & 34.952 & 18.862 & 47.367 \\
+\bottomrule
+\end{tabular}

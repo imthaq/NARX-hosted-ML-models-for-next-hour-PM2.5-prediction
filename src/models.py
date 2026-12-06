@@ -37,6 +37,33 @@ class LSTMRegressor:
         return self.ys.inverse_transform(self.model.predict(Xs, verbose=0, batch_size=1024)).ravel()
 
 
+class LSTMClipRegressor(LSTMRegressor):
+    """DIAGNOSTIC ONLY (name LSTMC). Identical to LSTMRegressor except that standardised inputs are clipped to
+    [-clip, +clip]. Used to test whether the LSTM's failure on the per-variable (PV) absolute setting comes from
+    out-of-range test-year features being extrapolated by an unbounded ReLU network. The main LSTM is NOT changed,
+    so all reported LSTM results stay comparable."""
+    clip = 5.0
+
+    def fit(self, X, y):
+        import tensorflow as tf
+        tf.keras.utils.set_random_seed(self.seed)
+        self.xs = StandardScaler().fit(X)
+        self.ys = StandardScaler().fit(y.reshape(-1, 1))
+        Xs = np.clip(self.xs.transform(X), -self.clip, self.clip).reshape(len(X), 1, X.shape[1])
+        ys = self.ys.transform(y.reshape(-1, 1)).ravel()
+        self.model = tf.keras.Sequential([tf.keras.layers.Input(shape=(1, X.shape[1])),
+                                          tf.keras.layers.LSTM(self.c["units"], activation=self.c["activation"]),
+                                          tf.keras.layers.Dense(self.c["dense"], activation=self.c["activation"]),
+                                          tf.keras.layers.Dense(1)])
+        self.model.compile(optimizer=self.c["optimizer"], loss=self.c["loss"])
+        self.model.fit(Xs, ys, epochs=self.c["epochs"], batch_size=self.c["batch_size"], shuffle=False, verbose=0)
+        return self
+
+    def predict(self, X):
+        Xs = np.clip(self.xs.transform(X), -self.clip, self.clip).reshape(len(X), 1, X.shape[1])
+        return self.ys.inverse_transform(self.model.predict(Xs, verbose=0, batch_size=1024)).ravel()
+
+
 class Persistence:               # y(t+h) = y(t)  (column 0 of X)
     def fit(self, X, y): return self
     def predict(self, X): return X[:, 0].copy()
@@ -58,6 +85,7 @@ class ResidualWrapper:
 
 def get_model(name, seed=42, horizon=1, n_jobs=-1):
     if name == "LSTM": return LSTMRegressor(seed)
+    if name == "LSTMC": return LSTMClipRegressor(seed)       # diagnostic variant, see class docstring
     if name == "RF": return RandomForestRegressor(random_state=seed, n_jobs=n_jobs)
     if name == "ET": return ExtraTreesRegressor(random_state=seed, n_jobs=n_jobs)
     if name == "GB": return GradientBoostingRegressor(random_state=seed)

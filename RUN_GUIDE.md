@@ -101,6 +101,18 @@ Duplicates (same `run_id`, e.g. the BENCH run) are removed automatically. Laiba 
 | **Sun ~6 PM** | **Freeze (Gate B).** Stop sessions, download everything, final merge. Unfinished shards are reported as incomplete in the paper |
 | Mon | no new runs: verify numbers, clean-checkout test of the README, PDF + zip, submit early |
 
+## 10. Post-run additions (cheap; code changes already in the package, no existing result is affected)
+Run on any one account after the main shards, using the **same code dataset**, `phase2-config` and `results/shards/` restore as in section 6:
+```
+python shards.py S11     # persistence / seasonal-naive / ridge on P0 (10 folds): completes skill-vs-persistence on the paper protocol (seconds)
+python shards.py S12     # LSTMC diagnostic: clipped-input LSTM on P2, NARX_d0_o1, NARX_d8_o1, PV, 3 seeds (9 fits)
+```
+Then, locally: `python src/diagnose_lstm_pv.py` (read-only), and rebuild (`merge_results.py`, `stats_tests.py`, `analysis.py`, `make_tables.py`, `make_figures.py`).
+Fill the `TO CONFIRM` devices in `results/hardware_log.csv` after running. Actual hardware: all of Imtishal's shards GPU; Laiba's S9a, S9b, S10 GPU; Laiba's S4a, S5, S6a, S8a, S8b CPU.
+Note: S5 and S8b (LSTM) ran on CPU while S3, S6b, S7b, S9b ran on GPU; state the real device per shard in the paper and do not compare LSTM training times across devices.
+The code dataset given to Kaggle had an empty `selected:` in `configs/narx_search.yaml`; the per-variable selection used by every PV run is the one written by
+S6a. Keep that file (the version in this package) with the submission.
+
 ## 9. Don'ts
 - Don't change code, configs, seeds or shard commands after launch (except `narx_search.yaml` produced by S6a, once).
 - Don't tune anything on 2014 (test) data.

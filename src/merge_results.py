@@ -15,6 +15,21 @@ p1 = p1.assign(shard="phase1", protocol="P0", policy="drop", horizon=1, target="
                test_hash=np.nan, pred_path=np.nan)
 all_ = pd.concat([df, p1], ignore_index=True)
 
+# skill vs persistence for rows that lack it (Phase 1 reference rows have no persistence column): same test rows by construction,
+# so skill = 1 - RMSE / RMSE_persistence of the same (protocol, policy, horizon, fold, seed-independent) block.
+key = ["protocol", "policy", "horizon", "fold"]
+pers = all_[all_.model == "PERSIST"].groupby(key)["RMSE"].mean().rename("RMSE_persist").reset_index()
+all_ = all_.merge(pers, on=key, how="left")
+if "skill" not in all_.columns: all_["skill"] = np.nan
+miss = all_["skill"].isna() & all_["RMSE_persist"].notna()
+all_.loc[miss, "skill"] = 1 - all_.loc[miss, "RMSE"] / all_.loc[miss, "RMSE_persist"]
+all_ = all_.drop(columns="RMSE_persist")
+
+# hardware the shard ran on (results/hardware_log.csv, filled by hand); training times are only comparable within one device
+if os.path.exists("results/hardware_log.csv"):
+    hw = pd.read_csv("results/hardware_log.csv").set_index("shard")["device"].to_dict()
+    all_["device"] = all_["shard"].astype(str).str.split("_").str[0].map(hw).fillna("unknown")
+
 # row-identity check: one test_hash per (protocol, policy, horizon, fold) across ALL models/settings/targets/seeds
 chk = all_.dropna(subset=["test_hash"]).groupby(["protocol", "policy", "horizon", "fold"])["test_hash"].nunique()
 bad = chk[chk > 1]

@@ -1,31 +1,37 @@
-model,step,RMSE,n_common,policy
-LSTM,baseline,21.91857709194703,8661,drop
-LSTM,+residual,21.483138385800196,8661,drop
-LSTM,+per-variable,29.5406281219,8661,drop
-LSTM,+gap policy,21.91857709194703,8661,drop
-LSTM,+all,21.699926553947066,8661,drop
-RF,baseline,23.78836799570998,8661,drop
-RF,+residual,21.44360831481431,8661,drop
-RF,+per-variable,23.28240670628181,8661,drop
-RF,+gap policy,22.094328501278575,8661,impute
-RF,+all,21.14173892484233,8661,impute
-ET,baseline,22.07919684974106,8661,drop
-ET,+residual,21.494942080724222,8661,drop
-ET,+per-variable,21.474359094022308,8661,drop
-ET,+gap policy,21.9527329147642,8661,impute
-ET,+all,21.20406756704549,8661,impute
-GB,baseline,21.736062713892107,8661,drop
-GB,+residual,21.52347309795923,8661,drop
-GB,+per-variable,21.574301947083267,8661,drop
-GB,+gap policy,21.535059983671882,8661,impute
-GB,+all,21.404537177578614,8661,impute
-XGB,baseline,23.171995867716674,8661,drop
-XGB,+residual,22.244334304223333,8661,drop
-XGB,+per-variable,23.02149998896153,8661,drop
-XGB,+gap policy,23.171995867716674,8661,drop
-XGB,+all,21.737745155124134,8661,drop
-XGBRF,baseline,22.745465283444844,8661,drop
-XGBRF,+residual,21.6121137720089,8661,drop
-XGBRF,+per-variable,23.050782753325677,8661,drop
-XGBRF,+gap policy,22.745465283444844,8661,drop
-XGBRF,+all,21.33938299594357,8661,drop
+model,step,RMSE,n_common,policy,seed
+LSTM,baseline,21.91857709194703,8661,drop,42
+LSTM,+residual,21.483138385800196,8661,drop,42
+LSTM,+per-variable,29.5406281219,8661,drop,42
+LSTM,+gap policy (impute),22.053688782183187,8661,impute,42
+LSTM,"+all (residual, PV, impute)",21.667435885087393,8661,impute,42
+LSTM,"+all but gap (residual, PV, drop)",21.699926553947066,8661,drop,42
+RF,baseline,23.78836799570998,8661,drop,42
+RF,+residual,21.44360831481431,8661,drop,42
+RF,+per-variable,23.28240670628181,8661,drop,42
+RF,+gap policy (impute),22.094328501278575,8661,impute,42
+RF,"+all (residual, PV, impute)",21.14173892484233,8661,impute,42
+RF,"+all but gap (residual, PV, drop)",21.222450458779477,8661,drop,42
+ET,baseline,22.07919684974106,8661,drop,42
+ET,+residual,21.494942080724222,8661,drop,42
+ET,+per-variable,21.474359094022308,8661,drop,42
+ET,+gap policy (impute),21.9527329147642,8661,impute,42
+ET,"+all (residual, PV, impute)",21.20406756704549,8661,impute,42
+ET,"+all but gap (residual, PV, drop)",21.248829542396766,8661,drop,42
+GB,baseline,21.736062713892107,8661,drop,42
+GB,+residual,21.52347309795923,8661,drop,42
+GB,+per-variable,21.574301947083267,8661,drop,42
+GB,+gap policy (impute),21.535059983671882,8661,impute,42
+GB,"+all (residual, PV, impute)",21.404537177578614,8661,impute,42
+GB,"+all but gap (residual, PV, drop)",21.52041642062952,8661,drop,42
+XGB,baseline,23.171995867716674,8661,drop,42
+XGB,+residual,22.244334304223333,8661,drop,42
+XGB,+per-variable,23.02149998896153,8661,drop,42
+XGB,+gap policy (impute),23.18624095031669,8661,impute,42
+XGB,"+all (residual, PV, impute)",21.553241706353777,8661,impute,42
+XGB,"+all but gap (residual, PV, drop)",21.737745155124134,8661,drop,42
+XGBRF,baseline,22.745465283444844,8661,drop,42
+XGBRF,+residual,21.6121137720089,8661,drop,42
+XGBRF,+per-variable,23.050782753325677,8661,drop,42
+XGBRF,+gap policy (impute),22.889513929356156,8661,impute,42
+XGBRF,"+all (residual, PV, impute)",21.306521686644466,8661,impute,42
+XGBRF,"+all but gap (residual, PV, drop)",21.33938299594357,8661,drop,42

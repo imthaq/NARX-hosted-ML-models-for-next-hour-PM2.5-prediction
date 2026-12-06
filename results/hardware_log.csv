@@ -1,0 +1,21 @@
+shard,owner,device
+phase1,both,Phase 1 machine (1 CPU core 4 GB RAM)
+S1,Imtishal,Kaggle GPU session
+S2p,Imtishal,Kaggle GPU session
+S3,Imtishal,Kaggle GPU session
+S4bp,Imtishal,Kaggle GPU session
+S6b,Imtishal,Kaggle GPU session
+S6cp,Imtishal,Kaggle GPU session
+S7a,Imtishal,Kaggle GPU session
+S7b,Imtishal,Kaggle GPU session
+BENCH,Imtishal,Kaggle GPU session
+S4a,Laiba,Kaggle CPU
+S5,Laiba,Kaggle CPU
+S6a,Laiba,Kaggle CPU
+S8a,Laiba,Kaggle CPU
+S8b,Laiba,Kaggle CPU
+S9a,Laiba,Kaggle GPU session
+S9b,Laiba,Kaggle GPU session
+S10,Laiba,Kaggle GPU session
+S11,Imtishal,Local CPU (own laptop)
+S12,Imtishal,Local CPU (own laptop)

@@ -1,6 +1,6 @@
 seed_default: 42
 seeds: [42, 43, 44]
-stochastic: [RF, ET, XGBRF, LSTM]     # GB, XGB, baselines are deterministic given the data
+stochastic: [RF, ET, XGBRF, LSTM, LSTMC]     # GB, XGB, baselines are deterministic given the data; LSTMC = diagnostic LSTM variant
 trees: "library defaults (as in the paper); random_state = seed"
 lstm: {units: 128, dense: 50, epochs: 25, batch_size: 72, optimizer: adam, loss: mae, activation: relu}
 ridge: {alpha: 1.0}
