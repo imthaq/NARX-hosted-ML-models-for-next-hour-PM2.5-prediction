@@ -1,0 +1,113 @@
+== Persistence / reference models per protocol (mean over folds; pre-specified NARX_d0_o1 for ML models) ==
+P0 PERSIST  none         folds/runs=10 RMSE=24.299 R2=0.9245 IA=0.9808 MAE=12.973
+P0 RIDGE    NARX_d0_o1   folds/runs=10 RMSE=23.624 R2=0.9285 IA=0.9812 MAE=12.940
+P0 LSTM     NARX_d8_o1   folds/runs=10 RMSE=23.774 R2=0.9283 IA=0.9813 MAE=nan
+P0 GB       NARX_d0_o1   folds/runs=10 RMSE=24.277 R2=0.9258 IA=0.9802 MAE=13.013
+P1 PERSIST  none         folds/runs= 5 RMSE=23.660 R2=0.9351 IA=0.9836 MAE=12.733
+P1 RIDGE    NARX_d0_o1   folds/runs= 5 RMSE=23.107 R2=0.9382 IA=0.9837 MAE=12.964
+P1 LSTM     NARX_d8_o1   folds/runs= 5 RMSE=24.210 R2=0.9312 IA=0.9823 MAE=13.392
+P1 GB       NARX_d0_o1   folds/runs= 5 RMSE=25.286 R2=0.9264 IA=0.9803 MAE=13.208
+P2 PERSIST  none         folds/runs= 1 RMSE=22.136 R2=0.9440 IA=0.9858 MAE=11.959
+P2 RIDGE    NARX_d0_o1   folds/runs= 1 RMSE=21.762 R2=0.9459 IA=0.9858 MAE=11.995
+P2 LSTM     NARX_d8_o1   folds/runs= 3 RMSE=21.826 R2=0.9455 IA=0.9857 MAE=11.967
+P2 GB       NARX_d0_o1   folds/runs= 1 RMSE=21.736 R2=0.9460 IA=0.9859 MAE=12.073
+P0 LSTM NARX_d8_o1 per-fold RMSE min/max: 19.93 / 28.51
+P1 n_train per fold: [np.float64(6906.0), np.float64(13857.0), np.float64(20808.0), np.float64(27759.0), np.float64(34710.0)] ; n_test: [6951.]
+P2 n_train/n_test (drop): [33048. 33046. 33043. 33037. 33025.] / [8661.]
+
+== Horizon: persistence RMSE and best model RMSE (P2, drop, NARX_d0_o1, seed-mean) ==
+h= 1 persistence RMSE=22.14  best ML RMSE=21.41 (('LSTM', 'residual'))  n_runs=32
+h= 3 persistence RMSE=42.60  best ML RMSE=40.81 (('LSTM', 'residual'))  n_runs=12
+h= 6 persistence RMSE=62.00  best ML RMSE=57.71 (('LSTM', 'residual'))  n_runs=12
+h=12 persistence RMSE=83.08  best ML RMSE=73.71 (('LSTM', 'residual'))  n_runs=12
+h=24 persistence RMSE=100.20  best ML RMSE=85.17 (('XGBRF', 'residual'))  n_runs=12
+
+== Residual vs absolute (t3): pairs with lower RMSE for residual ==
+24 of 24 model/setting pairs; mean dRMSE by model:
+        mean    min    max
+model                     
+ET    -0.245 -0.417 -0.135
+GB    -0.258 -0.315 -0.192
+LSTM  -0.544 -1.008 -0.221
+RF    -1.955 -2.224 -1.699
+XGB   -0.794 -1.084 -0.230
+XGBRF -1.092 -1.187 -0.934
+skill_res > 0: 20 of 24 ; skill_abs > 0: 11 of 24
+
+== Per-variable vs fixed (t4) ==
+PV lower than pre-specified in 10 of 12; lower than oracle in 8 of 12
+excluding LSTM-absolute: PV lower than pre-specified 10/11, than oracle 8/11; range vs oracle -0.507..0.144
+
+== Diebold-Mariano families (seed 42, P2, drop, h=1) ==
+pv_vs_best_fixed       tests= 12 raw p<0.05:  2  Holm p<0.05:  1
+    Holm-significant: LSTM|PV|absolute vs LSTM|NARX_d8_o1|absolute  diff=7.720 p_holm=0
+residual_vs_absolute   tests= 30 raw p<0.05:  9  Holm p<0.05:  2
+    Holm-significant: LSTM|NARX_d0_o24|residual vs LSTM|NARX_d0_o24|absolute  diff=-0.542 p_holm=0.0001733
+    Holm-significant: LSTM|PV|residual vs LSTM|PV|absolute  diff=-7.841 p_holm=0
+top5_pairwise          tests=  9 raw p<0.05:  0  Holm p<0.05:  0
+vs_persistence         tests= 65 raw p<0.05: 17  Holm p<0.05:  3
+    Holm-significant: SNAIVE|none|absolute vs PERSIST|none|absolute  diff=78.061 p_holm=0
+    Holm-significant: LSTM|NARX_d0_o1|residual vs PERSIST|none|absolute  diff=-0.653 p_holm=0.02671
+    Holm-significant: LSTM|PV|absolute vs PERSIST|none|absolute  diff=7.404 p_holm=0
+seed robustness (vs persistence, per seed): Holm-significant rows = 3 of 24
+   model     setting    target  seed    diff  p_holm_within_seed
+9   LSTM  NARX_d0_o1  residual    42 -0.6533              0.0034
+10  LSTM  NARX_d0_o1  residual    43 -0.8116              0.0000
+11  LSTM  NARX_d0_o1  residual    44 -0.7002              0.0010
+
+== Gap policies (t5): best policy count ==
+drop      5
+impute    4
+strict    3
+max |difference| between policies per row: 0.753
+median spread: 0.197
+
+== Seeds (t8): std of RMSE, absolute vs residual ==
+                 mean    max
+model target                
+ET    absolute  0.087  0.147
+      residual  0.071  0.129
+LSTM  absolute  0.571  1.867
+      residual  0.057  0.128
+RF    absolute  0.134  0.180
+      residual  0.053  0.115
+XGBRF absolute  0.190  0.317
+      residual  0.046  0.079
+
+== Horizon skill range (t6) ==
+h=1: min -0.0695 max 0.0326
+h=24: min 0.0920 max 0.1500
+skill at h=24 exceeds skill at h=1 for 12 of 12 rows
+
+== Seed std of RMSE excluding PV (mean / max over settings), absolute vs residual ==
+                 mean    max
+model target                
+ET    absolute  0.089  0.147
+      residual  0.080  0.129
+LSTM  absolute  0.248  0.510
+      residual  0.040  0.081
+RF    absolute  0.143  0.180
+      residual  0.055  0.115
+XGBRF absolute  0.158  0.223
+      residual  0.054  0.079
+
+== Spread of absolute-target RMSE over the 4 fixed settings (max - min) ==
+model
+ET       0.342
+GB       0.106
+LSTM     0.616
+RF       0.430
+XGB      0.770
+XGBRF    0.120
+
+== Change tracking (t10) ==
+corr_change max: 0.310 ; residual rapid RMSE range 57.3..59.8 ; persistence rapid 62.8 ; calm persistence 9.96 ; learner calm range 10.48..22.16
+corr_change NARX_d0_o1 (residual > absolute for 6 of 6 models):
+target  absolute  residual
+model                     
+ET         0.244     0.269
+GB         0.226     0.251
+LSTM       0.223     0.262
+RF         0.182     0.277
+XGB        0.195     0.241
+XGBRF      0.145     0.227

@@ -34,6 +34,13 @@ SHARDS = {
  "S11": [f"{R} --shard S11 --models PERSIST SNAIVE RIDGE --protocols P0 --settings {FIX} {BOTH}"],
  # S12: diagnostic for the LSTM + PV + absolute failure: LSTM with inputs clipped to +-5 sigma (LSTMC), P2, 3 seeds, 9 fits.
  "S12": [f"{R} --shard S12 --models LSTMC --protocols P2 --settings NARX_d0_o1 NARX_d8_o1 PV --targets absolute --seeds 42 43 44"],
+ # S13: separates the two changes bundled in PV. ALL7_d0_o1 = all seven variables with the SAME fixed (d,q)=(0,1) as NARX_d0_o1.
+ #   extra-variables effect = ALL7_d0_o1 - NARX_d0_o1 ;  per-variable (d,q) effect = PV - ALL7_d0_o1  (table t12, DM families in dm_tests.csv)
+ "S13a": [f"{R} --shard S13a --models {T4} --protocols P2 --settings ALL7_d0_o1 {BOTH} --seeds 42 43 44"],
+ "S13b": [f"{R} --shard S13b --models GB --protocols P2 --settings ALL7_d0_o1 {BOTH} --n-jobs 1"],
+ "S13c": [f"{R} --shard S13c --models LSTM --protocols P2 --settings ALL7_d0_o1 {BOTH} --seeds 42 43 44"],
+ # S14: leave-one-variable-group-out / add-one-in diagnostic for LSTM + PV + absolute (writes results/tables/lstm_logo.csv; NOT merged into all_results.csv)
+ "S14": ["python src/lstm_logo.py"],
 }
 def _gb(shard, extra, settings=FIX.split()):          # GB is single-threaded: one process per setting
     return [f"{R} --shard {shard}_{k} --models GB --settings {k} {extra} --n-jobs 1" for k in settings]

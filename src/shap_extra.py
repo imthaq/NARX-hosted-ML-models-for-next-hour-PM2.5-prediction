@@ -12,6 +12,7 @@ from analysis import group_of
 
 R = pd.read_csv("results/all_results.csv")
 R = R[(R.protocol == "P2") & (R.policy == "drop") & (R.horizon == 1) & R.pred_path.notna()]
+R = R[R.setting != "ALL7_d0_o1"]            # S13 control setting is not a candidate
 df, rng, out = load_full(), np.random.default_rng(0), []
 for model in ["XGB", "GB"]:
     for target in ["absolute", "residual"]:

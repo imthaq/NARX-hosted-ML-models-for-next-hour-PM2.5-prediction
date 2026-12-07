@@ -37,6 +37,7 @@ def main():
     R = pd.read_csv("results/all_results.csv")
     R = R[(R.protocol == "P2") & (R.policy == "drop") & (R.horizon == 1) & R.pred_path.notna()]
     R = R[R.seed == R.groupby("model")["seed"].transform("min")]
+    R = R[R.setting != "ALL7_d0_o1"]            # S13 control setting: not a candidate for the focus runs
     F = focus(R); df = load_full(); time = df["time"]
     errs, series = [], []
     for label, row in F.items():
@@ -81,7 +82,8 @@ def main():
             for n, s in zip(data["names"], sv): agg[group_of(n)[0]] = agg.get(group_of(n)[0], 0) + float(s)
             shp += [{"label": label, "model": row["model"], "group": g, "mean_abs_shap": s} for g, s in agg.items()]
     pd.DataFrame(imp).to_csv("results/tables/permutation_importance.csv", index=False)
-    pd.DataFrame(shp).to_csv("results/tables/shap_importance.csv", index=False)
+    if shp:   # SHAP is produced by src/shap_extra.py (best XGB and GB); never overwrite it with an empty file
+        pd.DataFrame(shp).to_csv("results/tables/shap_importance.csv", index=False)
     print("analysis tables written to results/tables/")
 
 

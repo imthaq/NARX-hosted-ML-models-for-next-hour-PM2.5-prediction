@@ -9,7 +9,8 @@ Conventions (state them in the paper):
   * Tables built on saved predictions (t5, t7, t9, t10) use seed 42 because the gap-policy / horizon / diagnostic runs have a single seed.
     Tables built on metrics (t1-t4, t6, t8) average over the available seeds. Seed std is up to 0.3-0.5 RMSE for RF/XGBRF/LSTM (t8):
     differences smaller than that are noise.
-  * P0 rows are averaged over folds 1, 4, 7 (the folds all models share); P0 skill is the mean of per-fold skills.
+  * P0 rows use ALL 10 folds (every model and setting has all 10); P0 skill is the mean of per-fold skills against persistence on the same fold.
+    (Phase 1 numbers such as GB 21.264 are 3-fold means and are NOT P0 results here.) RMSE is not comparable across P0/P1/P2: only skill is.
 """
 import os, sys
 import numpy as np, pandas as pd
@@ -52,16 +53,22 @@ def best(A, models=MODELS, fixed=True):
     return pd.DataFrame(out)
 
 
-R0 = R[~((R.protocol == "P0") & ~R.fold.isin([1, 4, 7]))]       # P0: same 3 folds as the Phase 1 main tables
+# P0: all 10 folds. (An earlier version kept only folds 1, 4, 7 = the Phase 1 subset; that subset is easier than the full
+# series, e.g. GB NARX(0,1) RMSE 21.26 on those 3 folds vs 24.28 on all 10, and it inflated skill vs persistence.)
+assert all(R[(R.protocol == "P0") & (R.model == m)].fold.nunique() == 10 for m in ["PERSIST", "RIDGE", "LSTM", "RF", "ET", "GB", "XGB", "XGBRF"]), \
+    "P0 is missing folds for some model: check results/all_results.csv"
+R0 = R
 A = agg(R0)
 base = dict(policy="drop", horizon=1)
 
 # T1 baselines and skill (P2)
 a = sel(A, protocol="P2", target="absolute", **base)
 base_rows = pd.concat([sel(a, model=["PERSIST", "SNAIVE"]), sel(a, model="RIDGE", setting="none")]).assign(selection="-")
-orc = best(a).assign(selection="oracle best fixed (test)")
-pre = sel(a, model=MODELS, setting=PRESPEC).assign(selection=f"pre-specified {PRESPEC}")
-t1 = pd.concat([base_rows, orc, pre])
+orc = best(a).assign(selection="oracle best-of-4 on TEST (upper bound)")
+pre = sel(a, model=MODELS + ["RIDGE"], setting=PRESPEC).assign(selection=f"pre-specified {PRESPEC} (primary)")
+# order: reference baselines, then the primary pre-specified rows, then the optimistic oracle rows last
+base_rows = base_rows.assign(selection="baseline")
+t1 = pd.concat([base_rows, pre, orc])
 save(t1[["model", "setting", "selection"] + M], "t1_baselines_skill")
 
 # T2 protocol comparison + rank correlation
@@ -117,6 +124,21 @@ t4["PV_minus_oracle"] = t4.RMSE_PV - t4.RMSE_fixed_oracle
 t4["PV_minus_prespec"] = t4.RMSE_PV - t4.RMSE_fixed_prespec
 save(t4, "t4_fixed_vs_pv")
 
+# T12 the two changes inside PV, separated (needs shards S13a-c). Same model/target/seeds; RMSE = mean over seeds.
+#   extra_vars_effect = ALL7_d0_o1 - NARX_d0_o1   (7 variables instead of wind+rain, same (d,q)=(0,1))
+#   pv_dq_effect      = PV - ALL7_d0_o1           (per-variable (d,q); PV also DROPS some variables, e.g. TEMP and PRES for the absolute target)
+if (A.setting == "ALL7_d0_o1").any():
+    rows = []
+    for m in MODELS:
+        for t in ["absolute", "residual"]:
+            s_ = sel(A, protocol="P2", **base, model=m, target=t)
+            g_ = lambda st: s_[s_.setting == st].RMSE.iloc[0] if (s_.setting == st).any() else np.nan
+            rows.append({"model": m, "target": t, "RMSE_wind_rain_d0o1": g_("NARX_d0_o1"), "RMSE_all7_d0o1": g_("ALL7_d0_o1"), "RMSE_PV": g_("PV")})
+    t12 = pd.DataFrame(rows)
+    t12["extra_vars_effect"] = t12.RMSE_all7_d0o1 - t12.RMSE_wind_rain_d0o1
+    t12["pv_dq_effect"] = t12.RMSE_PV - t12.RMSE_all7_d0o1
+    save(t12, "t12_pv_disentangled")
+
 
 def common_rmse(paths):
     z = [np.load(p) for p in paths]
@@ -165,7 +187,7 @@ save(pd.DataFrame(rows), "t7_ablation")
 
 # T8 seeds (mean +- std)
 s = sel(R, protocol="P2", **base, model=["RF", "ET", "XGBRF", "LSTM"])
-s = s[s.setting != "none"]                                     # duplicate of NARX_d0_o24
+s = s[~s.setting.isin(["none", "ALL7_d0_o1"])]                 # "none" duplicates NARX_d0_o24; ALL7 has its own table (t12)
 g = s.groupby(["model", "setting", "target"])["RMSE"].agg(["mean", "std", "count"]).reset_index()
 save(g[g["count"] > 1], "t8_seed_variability")
 
@@ -201,3 +223,8 @@ if os.path.exists(f"{OUT}/error_analysis.csv"):
     ea = ea[ea.group_type.isin(["bin", "top5"])]
     t11 = ea.pivot_table(index=["label", "model", "setting"], columns="group", values="RMSE").reset_index()
     save(t11, "t11_peak_hours")
+
+
+# T13 LSTM + PV + absolute: leave-one-group-out / add-one-in (written by src/lstm_logo.py, shard S14)
+if os.path.exists(f"{OUT}/lstm_logo.csv"):
+    save(pd.read_csv(f"{OUT}/lstm_logo.csv").groupby(["variant", "kept_groups", "n_features"])[["RMSE", "skill"]].mean().reset_index(), "t13_lstm_logo")

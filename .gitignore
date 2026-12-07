@@ -1,0 +1,23 @@
+# Result archives
+results/**/*.zip
+
+# Zip files in the root folder only
+/*.zip
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local helper scripts
+make_submission.py
+download_data.py
+
+# Environments, notebooks, editor and OS files
+.venv/
+venv/
+.env
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -13,7 +13,7 @@ src/       features.py (vectorised NARX builder: per-variable (d,q), extra varia
            make_tables.py   make_figures.py   sanity_checks.py   budget.py
 shards.py  all shard commands (S1..S10)        notebooks/launcher.ipynb  Kaggle/Colab launcher
 results/   phase1/fold_results.csv (E0 reference), shards/, preds/, tables/, figures/, all_results.csv
-paper/     LaTeX source goes here (IEEEtran)
+paper/     paper.tex (IEEEtran), paper.pdf, tables/, figures/
 ```
 
 ## Setup
@@ -63,12 +63,12 @@ Every table and figure in the paper must come from these scripts.
 t1 baselines + skill (oracle best fixed AND pre-specified NARX_d0_o1) | t2 protocols (oracle) + rank correlation (24 unique model/setting pairs) |
 t2b RMSE and skill vs persistence per protocol (pre-specified setting; use this, not raw RMSE, to compare protocols) |
 t3 absolute vs residual | t4 fixed vs per-variable (vs oracle and vs pre-specified) | t5 gap policies | t6 horizon skill |
-t7 ablation (gap policy pre-specified = impute) | t8 seeds | t9 LSTM-PV diagnosis (after S12) | t10 change tracking | t11 errors by bin / top-5% hours.
+t7 ablation (gap policy pre-specified = impute) | t8 seeds | t9 LSTM-PV diagnosis (after S12) | t10 change tracking | t12 PV disentangled (after S13) | t13 LSTM leave-one-group-out (after S14) | t11 errors by bin / top-5% hours.
 
 ## Outputs per table (original list)
 t1 baselines + skill | t2 protocols + rank correlation | t3 absolute vs residual (+ time-shift) | t4 fixed vs per-variable | t5 gap policies (common rows) | t6 horizon skill | t7 ablation | t8 seed variability.
 Tables t5 and t7 compare policies on the intersection of their test rows (the policies keep different samples).
-`make_tables.py` aggregates P0 over folds 1, 4, 7 (the folds all models share) so models stay comparable.
+`make_tables.py` aggregates P0 over all 10 folds (every model has all ten).
 
 ## Reading the tables correctly (put these in the paper)
 - **Oracle vs pre-specified.** "Best fixed setting" is chosen on the test data, so it favours the fixed side; the per-variable (PV) setting was chosen on the 2013
@@ -88,14 +88,19 @@ Shards ran on different hardware (see `results/hardware_log.csv`, merged into `a
 sessions. Laiba's S9a, S9b and S10 used a GPU session; her S4a, S5, S6a, S8a and S8b ran on Kaggle **CPU**. Note that the GPU sessions only speed up the LSTM
 (ReLU disables the cuDNN kernel, so gains are small); tree models run on the session's CPU cores in both cases. Training times are therefore only comparable within
 one device: LSTM P2 (S3, GPU) vs LSTM P1 (S5, CPU) vs LSTM gap/horizon (S8b, CPU) are not comparable. LSTM predictions can also differ slightly between CPU and GPU.
-Fill the `TO CONFIRM` devices for S11/S12 after you run them.
 
 ## Known issues
-- **LSTM + PV + absolute target collapses** (P2 RMSE about 31.6 versus about 21.9 for the fixed settings; the residual target is fine). `src/diagnose_lstm_pv.py`
-  (read-only) prints which PV input columns leave the training range in 2014. Shard S12 re-runs the setting with inputs clipped to +-5 sigma (model `LSTMC`,
-  diagnostic only; the main LSTM is unchanged). Report the original number as measured; report the diagnosis as a hypothesis test, not as a replacement.
+- **LSTM + PV + absolute target collapses, and the cause is UNRESOLVED.** P2 RMSE is 31.6 (seeds 42/43/44: 29.5, 33.1, 32.3) versus about 21.9 for the fixed
+  settings; the residual target is fine. The collapse is an optimisation failure, not a distribution shift: training RMSE is about 33, equal to the test RMSE,
+  and 2014 inputs stay within the training range (`src/diagnose_lstm_pv.py`, `results/tables/lstm_pv_diagnosis.csv`). **Clipping the standardised inputs to +-5 sigma
+  (S12, model `LSTMC`) did not fix it: mean RMSE 30.2 (28.4, 33.1, 29.2) against 31.6.** Report the original number as measured and the cause as unknown.
+  `src/lstm_logo.py` (shard S14) runs a leave-one-variable-group-out / add-one-in study to locate the responsible input group; its result goes in
+  `results/tables/lstm_logo.csv` and table t13.
+- **PV bundles two changes** (extra variables and per-variable (d, q)). Shards S13a-c run `ALL7_d0_o1` (all seven variables, fixed (0,1)); table t12 and the
+  DM families `extra_vars_vs_wind_rain` and `pv_dq_vs_all7_fixed` separate them. PV also drops some variables, so the second contrast mixes order and variable selection.
+- Permutation-importance figure: the PM2.5 group is excluded because, for residual models, permuting it also scrambles the anchor y(t).
 - Gap-policy (E7) and horizon (E8) experiments cover only setting NARX_d0_o1, one seed, P2.
-- Phase 1 scripts (`make_assets.py`, `run_experiments.py`, `make_report_figures.py`, `shap_extra.py` and the loose `results/*.csv`, `results/figures_report`) are
+- Phase 1 scripts (`make_assets.py`, `run_experiments.py`, `make_report_figures.py` and the loose `results/*.csv`, `results/figures_report`) are
   Phase 1 leftovers and are not used by Phase 2; `make_submission.py` leaves them out of the submission zip.
 
 ## Packaging
@@ -109,6 +114,19 @@ Fill the `TO CONFIRM` devices for S11/S12 after you run them.
 - Training times depend on the session hardware; report the hardware used.
 
 ## Status
-All main shards (S1-S10) have been run and merged (`results/all_results.csv`). `src/sanity_checks.py` is the first thing to run on a fresh checkout.
-Post-run additions (cheap, run once and re-merge): **S11** persistence/ridge on the paper protocol P0 (needed for skill-vs-persistence on P0) and
-**S12** LSTM-clip diagnostic (see "Known issues"). Then re-run `merge_results.py`, `stats_tests.py`, `analysis.py`, `make_tables.py`, `make_figures.py`.
+All shards S1-S12 have been run and merged (`results/all_results.csv`); S11 (P0 baselines) and S12 (LSTM clipping diagnostic) are done.
+`src/sanity_checks.py` is the first thing to run on a fresh checkout. Remaining additions: **S13a-c** (ALL7 control) and **S14** (LSTM leave-one-group-out), see the
+commands in `shards.py`. After running them: `merge_results.py`, `stats_tests.py`, `analysis.py`, `shap_extra.py` (writes `shap_importance.csv`; run it after `analysis.py`), `make_tables.py`, `make_figures.py`.
+
+
+## Revision (final paper) - added scripts and how to run them
+```
+python src/ar_control.py            # S15: autoregressive-only control on P2 (ridge + trees; LSTM not run) -> results/shards/S15.csv, preds
+python src/revision_tables.py       # -> results/tables/rev_ar_control.csv, rev_gap_all_rows.csv, rev_protocol_skill.csv, rev_setting_vs_seed.csv
+python src/make_revision_tex.py paper/tables   # t2 (protocol skill), t5 (gap policies, all rows + gap rows), t8 (AR control)
+python src/make_paper_tables.py ; python src/paper_numbers.py   # remaining paper tables / counts (t1, t3, t4, t7)
+```
+Notes: `revision_tables.py` reads `results/all_results.csv` plus `results/shards/S15.csv`. `all_results.csv` itself was not re-merged, so S15 rows live only in the shard file.
+Skill in the protocol table is 1 - mean RMSE / mean persistence RMSE (Eq. 3), not a mean of per-fold skills.
+Gap-policy comparison now uses all 8,661 rows (drop and impute share identical rows) plus the 711 gap rows; strict is reported on the 7,950 non-gap rows only.
+Still open: S13a-c (ALL7 control), S14 (LSTM leave-one-group-out), LSTM in the AR control (needs TensorFlow).

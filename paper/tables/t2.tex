@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{P0 (10-fold)} & \multicolumn{2}{c}{P1 (forward)} & \multicolumn{2}{c}{P2 (2014)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Model & RMSE & Skill\% & RMSE & Skill\% & RMSE & Skill\% \\
+\midrule
+Persistence & 24.30 & 0.0 & 23.66 & 0.0 & 22.14 & 0.0 \\
+Ridge & 23.62 & 2.8 & 23.11 & 2.3 & 21.76 & 1.7 \\
+LSTM & 23.83 & 1.9 & 24.46 & -3.4 & 21.92 & 1.0 \\
+RF & 25.05 & -3.1 & 25.92 & -9.6 & 23.68 & -7.0 \\
+ET & 24.14 & 0.6 & 24.60 & -4.0 & 21.98 & 0.7 \\
+GB & 24.28 & 0.1 & 25.29 & -6.9 & 21.74 & 1.8 \\
+XGB & 25.10 & -3.3 & 26.83 & -13.4 & 23.17 & -4.7 \\
+XGBRF & 24.53 & -1.0 & 25.56 & -8.0 & 22.84 & -3.2 \\
+\bottomrule
+\end{tabular}

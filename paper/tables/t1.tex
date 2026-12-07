@@ -1,0 +1,17 @@
+\begin{tabular}{@{}lrrrrlrr@{}}
+\toprule
+ & \multicolumn{3}{c}{NARX (0,1)} & & \multicolumn{3}{c}{Best fixed on test (oracle)} \\
+\cmidrule(lr){2-4}\cmidrule(l){6-8}
+Model & RMSE & Skill\% & Time (s) & & Setting & RMSE & Skill\% \\
+\midrule
+Persistence & 22.14 & 0.0 & -- & & -- & -- & -- \\
+Seasonal-naive & 100.20 & -352.6 & -- & & -- & -- & -- \\
+Ridge & 21.76 & 1.7 & 0.03 & & -- & -- & -- \\
+LSTM & 21.92 & 1.0 & 25.7 & & (8,1) & 21.83 & 1.4 \\
+RF & 23.68 & -7.0 & 32.0 & & (0,24) & 23.41 & -5.8 \\
+ET & 21.98 & 0.7 & 9.7 & & (0,24) & 21.64 & 2.2 \\
+GB & 21.74 & 1.8 & 24.9 & & (0,1) & 21.74 & 1.8 \\
+XGB & 23.17 & -4.7 & 0.9 & & (24,24) & 22.89 & -3.4 \\
+XGBRF & 22.84 & -3.2 & 0.6 & & (0,1) & 22.84 & -3.2 \\
+\bottomrule
+\end{tabular}

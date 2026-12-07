@@ -1,0 +1,21 @@
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{All 8,661 rows} & \multicolumn{2}{c}{711 gap rows} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Target & Model & Drop & Impute & Drop & Impute & $p$ \\
+\midrule
+Abs. & LSTM & \textbf{21.92} & 22.05 & \textbf{19.59} & 19.78 & 0.17 \\
+Abs. & RF & 23.79 & \textbf{22.09} & 36.69 & \textbf{20.40} & 0.30 \\
+Abs. & ET & 22.08 & \textbf{21.95} & \textbf{20.99} & 21.48 & 0.24 \\
+Abs. & GB & 21.74 & \textbf{21.54} & 21.10 & \textbf{19.31} & 0.20 \\
+Abs. & XGB & \textbf{23.17} & 23.19 & 24.38 & \textbf{20.38} & 0.97 \\
+Abs. & XGBRF & \textbf{22.75} & 22.89 & 26.25 & \textbf{19.63} & 0.83 \\
+\midrule
+Res. & LSTM & 21.48 & \textbf{21.44} & 18.87 & \textbf{18.70} & 0.51 \\
+Res. & RF & 21.44 & \textbf{21.33} & 20.63 & \textbf{19.61} & 0.28 \\
+Res. & ET & \textbf{21.49} & 21.61 & \textbf{19.98} & 20.45 & 0.36 \\
+Res. & GB & 21.52 & \textbf{21.50} & 20.54 & \textbf{19.18} & 0.82 \\
+Res. & XGB & 22.24 & \textbf{21.84} & 22.31 & \textbf{20.20} & 0.18 \\
+Res. & XGBRF & \textbf{21.61} & 21.68 & 21.07 & \textbf{19.50} & 0.69 \\
+\bottomrule
+\end{tabular}

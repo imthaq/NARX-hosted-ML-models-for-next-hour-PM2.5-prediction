@@ -57,6 +57,28 @@ fixed:
     Ir:
     - 24
     - 24
+  ALL7_d0_o1:
+    Iws:
+    - 0
+    - 1
+    Ir:
+    - 0
+    - 1
+    TEMP:
+    - 0
+    - 1
+    PRES:
+    - 0
+    - 1
+    DEWP:
+    - 0
+    - 1
+    Is:
+    - 0
+    - 1
+    cbwd:
+    - 0
+    - 1
 selected:
   absolute:
     Iws:

@@ -1,0 +1,269 @@
+\documentclass[10pt,conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{balance}
+\newcommand{\ugm}{$\mu$g/m$^3$}
+\graphicspath{{figures/}}
+\begin{document}
+\title{Does NARX Really Help? A Persistence-Aware, Time-Respecting Re-evaluation of NARX-Hosted Learners for Hourly PM2.5 Forecasting}
+\author{\IEEEauthorblockN{Imtishal Haq and Laiba Basharat}
+\IEEEauthorblockA{FAST National University of Computer and Emerging Sciences (FAST-NUCES), Islamabad, Pakistan}}
+\maketitle
+
+\begin{abstract}
+Hourly PM2.5 forecasters that predict the next hour from the previous 24 hours routinely report R$^2$ above 0.9 and an index of agreement (IA) near 0.98. A recent IoT paper hosts six learners inside a NARX structure and reports NARX/LSTM as best under unshuffled 10-fold validation. We ask how much of that accuracy a persistence forecast already provides and which of the paper's design choices matter. On the paper's own protocol, persistence reaches IA 0.9808 and RMSE 24.30~\ugm; our reproduction of the headline model reaches 0.9813 and 23.77 (reported: 0.9815 and 23.65). On a train-2010--2013, test-2014 split, no learner with the pre-specified NARX input beats persistence by more than 1.8\% RMSE, and three are worse. Predicting the change from the last observation (a residual target) lowers RMSE in all 24 model--setting pairs (by 0.14 to 2.22~\ugm), also without any exogenous input, and gives the only learner significantly better than persistence after Holm correction. Against an autoregressive-only control, the wind and rain inputs lower RMSE by 0.01 to 0.51~\ugm\ in 10 of 11 comparisons, but only one survives correction. Imputing missing PM2.5 lowers error on the 8\% of test hours whose window spans a gap in 9 of 12 runs, but not significantly over all hours. Skill over persistence grows with horizon (9 to 15\% at 24~h). Per-variable settings are confounded with extra variables, and two planned controls did not finish.
+\end{abstract}
+\begin{IEEEkeywords}
+PM2.5 forecasting, NARX, persistence baseline, time-series validation, residual learning, gradient boosting, LSTM
+\end{IEEEkeywords}
+
+\section{Introduction}
+Short-term PM2.5 forecasts support health warnings, and a forecaster that runs on inexpensive hardware can serve places with weak connectivity. Moursi et al.~\cite{moursi2021} hosted six learners (LSTM, random forest RF, extra trees ET, gradient boosting GB, XGBoost XGB and XGBoost random forest XGBRF) inside a nonlinear autoregressive structure with exogenous inputs (NARX). They used the previous 24 h of PM2.5, cumulated wind speed and cumulated hours of rain from the Beijing data set~\cite{liang2015} to predict the next hour. Under unshuffled 10-fold validation they report NARX/LSTM with exogenous delay 8 and order 1 as the most accurate model on a PC (RMSE 23.6456~\ugm, IA 0.9815), better than APNet~\cite{huang2018}.
+
+We first reproduced that study. This paper asks whether its conclusions depend on features of the design. PM2.5 changes slowly from hour to hour, so a model that copies the last observation scores a high R$^2$ and IA; the base paper reports no such baseline, although it notes that predictions are almost always time-shifted. Unshuffled 10-fold validation trains on data after the test block in every fold except the last, while the architecture description in~\cite{moursi2021} speaks of training on the first four years and testing on the last. Rows with missing PM2.5 are deleted, so a 24-row window can span a gap. Wind and rain are the only exogenous inputs and share one (delay, order) pair in each of four settings, and no autoregressive-only control is reported, so the contribution of the exogenous terms is not isolated. Only a 1~h horizon is evaluated, and no significance tests are given. The authors list ``more variation of exogenous order and exogenous delay'' as future work.
+
+Our contributions are:
+\begin{enumerate}
+\item Persistence, seasonal-naive and ridge baselines with a skill score, and a comparison of the paper's protocol with forward chaining (with a purge gap) and a train-2010--2013, test-2014 split.
+\item A controlled comparison of a residual target (the change from the last observation) with the absolute target inside all six hosts.
+\item An autoregressive-only control that isolates what the wind and rain inputs add, and a generalised NARX with a separate (delay, order) per variable over seven candidate variables, selected on a validation year only.
+\item A comparison of three missing-data policies, scored on all test hours and on the gap-spanning hours separately, and of five horizons (1 to 24~h).
+\item Diebold--Mariano tests with Holm correction, block-bootstrap intervals, and error analysis by pollution level, season and hour type, with permutation importance and SHAP.
+\item A report of negative, inconclusive and unfinished results; the tables are regenerated from the released code.
+\end{enumerate}
+Four research questions structure the work. \textbf{RQ1:} how much of the reported accuracy does persistence explain, and does time-respecting validation change the model ranking? \textbf{RQ2:} does a residual target reduce error? \textbf{RQ3:} what do the exogenous inputs, extra variables and per-variable (delay, order) add? \textbf{RQ4:} how do missing-data handling and longer horizons change the conclusions?
+
+\section{Related work}
+\emph{PM2.5 forecasting.} APNet~\cite{huang2018} combines a CNN and an LSTM on the same Beijing data and inputs; the base paper~\cite{moursi2021} compares against its reported RMSE of 24.22874 and IA of 0.97831 and notes that APNet's predictions are shifted relative to the observations. Other work on PM2.5 and PM10 includes LSTM models for pollutant concentrations~\cite{li2017}, XGBoost for Shanghai~\cite{ma2020}, recursive neural networks~\cite{biancofiore2017}, a CNN-LSTM on seven days of Beijing history~\cite{li2020}, CNN-LSTM and CNN-GRU models for Seoul~\cite{yang2020}, and an earlier SVR/LSTM/RF/ET comparison by the base paper's group~\cite{moursi2019}. We know these studies through their titles and the summaries in~\cite{moursi2021}, which mention no persistence baselines; we have not re-run them.
+
+\emph{NARX.} NARX relates the output to its own past and to delayed past values of exogenous series~\cite{nelles2001}. The fireTS library~\cite{xie2018} lets any scikit-learn regressor act as the nonlinear map, and Eq.~(1) of~\cite{moursi2021} defines the delay and order as vectors with one entry per exogenous variable, although the experiments tie both entries to one value. We implement the lag construction ourselves (\texttt{src/features.py}).
+
+\emph{Evaluation of time-series forecasts.} Bergmeir et al.~\cite{bergmeir2012,bergmeir2018} study when K-fold validation is valid for autoregressive predictors, and Cerqueira et al.~\cite{cerqueira2020} compare performance-estimation methods and find that the best choice depends on whether the series is stationary. Hewamalage et al.~\cite{hewamalage2023} list inadequate benchmarks and data leakage among common pitfalls. Naive benchmarks are standard for scaling forecast errors~\cite{hyndman2006}. Purging a gap between training and test blocks is a common device against overlapping windows~\cite{lopezdeprado2018}, and forecast skill relative to a reference forecast is long-standing practice in meteorology~\cite{murphy1988}.
+
+\emph{Targets and gaps.} Predicting the change from the last value is ordinary differencing~\cite{box2015}; our contribution is a controlled comparison inside six NARX hosts, not the idea. Missing-data handling is treated in general in~\cite{little2019} and for air-quality series in~\cite{junninen2004}; we compare only three simple policies.
+
+\section{Problem formulation and research gap}
+Let $y(t)$ be PM2.5 at hour $t$ and $X_v(t)$ an exogenous series, $v\in\mathcal V$. For horizon $h$ the generalised NARX forecast is
+\begin{multline}
+\hat y(t{+}h)=f\big(y(t),\dots,y(t{-}p{+}1),\\
+\{X_v(t{-}d_v),\dots,X_v(t{-}d_v{-}q_v{+}1)\}_{v\in\mathcal V}\big),
+\label{eq:narx}
+\end{multline}
+with $p=24$. The base paper uses $\mathcal V=\{\text{Iws},\text{Ir}\}$, $h=1$ and $d_v=d$, $q_v=q$ for all $v$, with $(d,q)\in\{(0,1),(0,24),(8,1),(24,24)\}$. A plain model without NARX receives the 24 lags of all three variables, the same 72 features as NARX $(0,24)$; the two give identical results here. An \emph{autoregressive-only} (AR) control uses $\mathcal V=\emptyset$. The residual variant trains $g$ on $y(t{+}h)-y(t)$ and predicts
+\begin{equation}
+\hat y(t{+}h)=y(t)+g(\cdot).
+\label{eq:res}
+\end{equation}
+Skill against persistence $\hat y(t{+}h)=y(t)$ is
+\begin{equation}
+S=1-\mathrm{RMSE}_\text{model}/\mathrm{RMSE}_\text{persistence},
+\label{eq:skill}
+\end{equation}
+so $S>0$ means the model beats copying the last value; for multi-fold protocols we apply Eq.~\eqref{eq:skill} to fold-averaged RMSEs. The gap, in short: the base paper's ranking is not anchored to persistence, rests on a protocol that trains on later data, deletes gap rows, never isolates the exogenous terms, explores four settings and one horizon, and gives no significance tests. The scope here is one station (Beijing), hourly data and point forecasts.
+
+\section{Methodology}
+\subsection{Protocols}
+\textbf{P0} is the paper's unshuffled 10-fold split; it reuses our earlier reproduction runs and adds new ones, and every model has all 10 folds. \textbf{P1} is forward chaining with five expanding splits and a purge gap of $47+h$ rows, which exceeds the longest lag window. \textbf{P2} trains on targets in 2010--2013 and tests on 2014. Search and tuning use 2013 as validation and never touch 2014. All models and settings in a protocol use the same sample rows (every setting starts at row 47), and the merge step asserts one test-row hash per protocol, policy, horizon and fold (the 167 reused reproduction rows carry no hash, but their sample count of 41,709 matches). Test data differ across protocols, so RMSE is not comparable between them; skill on the same rows is.
+
+\subsection{Baselines and residual target}
+Persistence copies $y(t)$. Seasonal-naive copies the value 24 h before the target. Ridge (standardised inputs, $\alpha=1$) uses the same lag table as the learners. For the residual target (Eq.~\ref{eq:res}) the LSTM's target scaler is fitted on the change. Under the drop policy, ``previous hour'' and ``24 h before'' count available rows.
+
+\subsection{AR control and per-variable NARX}
+The AR control uses only the 24 PM2.5 lags. It was run on P2 for ridge and the five tree learners (three seeds for RF, ET and XGBRF), absolute and residual targets; the LSTM was not run (Section~\ref{sec:lim}).
+
+For per-variable NARX (PV) the candidates are Iws, Ir, TEMP, PRES, DEWP, Is and one-hot wind direction. Each may be off or take $d\in\{0,1,2,4,8,12,24\}$ and $q\in\{1,3,6,12,24\}$. A greedy coordinate search starts from Iws and Ir at $(0,1)$, tries every option for each variable in turn, and keeps a change when the validation RMSE of a default-parameter XGB proxy (trained on targets up to 2012, validated on 2013) improves, for at most two passes and separately for each target. For the absolute target it keeps Iws $(4,1)$, Ir $(4,3)$, DEWP $(0,6)$, Is $(0,6)$ and wind direction $(2,6)$ and drops TEMP and PRES; for the residual target it keeps all seven (Iws $(8,6)$, Ir $(4,24)$, TEMP $(8,12)$, DEWP $(0,3)$, Is $(8,3)$, wind direction $(0,3)$, PRES $(0,6)$). PV changes the variable set and the (delay, order) values at once. Because the search used 2013 labels, which lie inside the P1 test splits, PV is evaluated on P2 only.
+
+\subsection{Gap policies and horizons}
+We re-index to the full 43,824-hour timeline. \emph{Drop} deletes rows with missing PM2.5 (the paper's choice). \emph{Strict} keeps only samples whose 24 PM2.5 lags and target all exist. \emph{Impute} forward-fills PM2.5 causally and adds two indicators (missing hours among the 24 lags, and whether $y(t)$ was missing); the target must be observed. Drop and impute therefore score exactly the same 8,661 test rows, whereas strict scores 7,950 of them; the 711 others (8.2\%) are \emph{gap rows}, whose window spans a missing hour. We report drop against impute on all rows and on gap rows. Horizons are $h\in\{1,3,6,12,24\}$, one direct model each.
+
+\subsection{Statistical analysis}
+For forecasts with errors $e_{1,t},e_{2,t}$ we compute $d_t=e_{1,t}^2-e_{2,t}^2$ and the Diebold--Mariano statistic~\cite{diebold1995} $\bar d/\sqrt{\hat V}$ with a Newey--West variance~\cite{newey1987} (24 lags, Bartlett weights) and a normal reference distribution; no small-sample correction is applied. A moving-block bootstrap~\cite{kunsch1989} (24 h blocks, 1000 resamples) gives 95\% intervals. Holm adjustment~\cite{holm1979} is applied within six pre-defined families: against persistence (65 tests), residual against absolute (30), PV against the best fixed setting (12), pairwise among the five best runs (9), NARX $(0,1)$ against the AR control (11), and drop against impute on all rows (12). We quote Holm-adjusted results; family size affects them. The unit of evidence is one test year of 8,661 strongly autocorrelated hours, and all tests use seed-42 predictions.
+
+\section{Experimental setup}
+\textbf{Data.} The UCI Beijing PM2.5 data set~\cite{liang2015} has 43,824 hourly rows for 2010--2014, of which 41,757 have PM2.5 (the loader asserts both counts); the drop policy gives 41,709 samples. P2 has 33,048 training and 8,661 test samples; P1 has training sizes from 6,906 to 34,710 and 6,951 test rows per split; P0 test folds hold about 4,170 rows.
+
+\textbf{Models.} RF, ET, GB, XGB and XGBRF use library defaults with \texttt{random\_state} set to the seed~\cite{pedregosa2011,chen2016,breiman2001,geurts2006,friedman2001}. The LSTM~\cite{hochreiter1997,abadi2016} has an LSTM(128, ReLU) layer, Dense(50, ReLU) and Dense(1), Adam, MAE loss, batch size 72 and 25 epochs, and receives the feature vector as a \emph{single time step}, so it behaves like a feed-forward network on lag features and does not exercise recurrence. Inputs and target are standardised with training rows only. No hyperparameters were tuned. Seeds 42, 43, 44 are used for RF, ET, XGBRF and LSTM on P2 (both targets, all fixed settings, PV) and for the AR control; every other experiment uses seed 42. GB, XGB and the baselines are deterministic.
+
+\textbf{Metrics.} RMSE, NRMSE, R$^2$ and IA follow~\cite{moursi2021} (IA after Willmott~\cite{willmott1985}). We add MAE, skill $S$ and the time-shift lag. Tables report seed means for P2 and P0 means over 10 folds unless marked as built from saved predictions (seed 42).
+
+\textbf{Compute.} Runs were split into shards on Kaggle GPU and CPU sessions and a laptop; the AR control ran on a single-core sandbox CPU. Training times are comparable only within a device type, so we report them only for P2 shards from Kaggle GPU sessions. The archive holds all result rows, the saved predictions and \texttt{src/sanity\_checks.py}, which verifies identical rows across settings, the purge gap, the year split and toy metric cases.
+
+\section{Results}
+Numbers come from \texttt{results/all\_results.csv} and \texttt{results/tables/}. Skill is in percent. Unless stated, the target is absolute, the policy is drop and $h=1$.
+
+\subsection{Persistence is a strong baseline}
+Persistence on the 8,661 P2 test hours has RMSE 22.14~\ugm, R$^2$ 0.9440 and IA 0.9858 (Table~\ref{tab:base}). With the pre-specified NARX $(0,1)$ input the best learner is GB at 21.74 ($S=1.8\%$), then LSTM (1.0\%) and ET (0.7\%); RF, XGB and XGBRF are 7.0, 4.7 and 3.2\% worse than persistence. Ridge on the same lag table gets 1.7\%, within 0.03~\ugm\ of GB. Picking the best fixed setting per model on the test data (an optimistic oracle) lifts ET to 2.2\% and leaves RF, XGB and XGBRF below persistence.
+
+On P0, persistence has RMSE 24.30, R$^2$ 0.9245 and IA 0.9808, and our reproduction of NARX/LSTM $(8,1)$ has 23.77, 0.9283 and 0.9813, close to the reported 23.6456 and 0.9815~\cite{moursi2021}. The reported IA is 0.0007 above that of copying the last observation. The APNet figures quoted in~\cite{moursi2021} (24.22874, 0.97831) are not comparable because its split is unknown. Our earlier reproduction used three folds, an easier subset (GB with NARX $(0,1)$: 21.26 there against 24.28 on all ten), so we use all ten.
+
+After Holm correction only one of 65 learner comparisons beats persistence: the residual-target LSTM with NARX $(0,1)$ (seed-42 RMSE 21.48, $p_\text{Holm}=0.027$; significant for each of three seeds in a separate check). Ridge, GB and ET are not. Seasonal-naive (100.20) is far worse. The choice among the four fixed settings does matter for some learners: the RMSE range across settings is 0.11 to 0.77~\ugm, which is 2.5, 3.0 and 3.8 times the mean seed standard deviation for LSTM (0.62 vs 0.25), RF (0.43 vs 0.14) and ET (0.34 vs 0.09), but below it for XGBRF (0.12 vs 0.16); GB and XGB are deterministic. For ET, RF and XGB the best setting is one with long exogenous history, in line with~\cite{moursi2021}, though no setting difference was tested for significance.
+
+\begin{table}[t]
+\caption{P2 results, absolute target. Seed means for LSTM, RF, ET, XGBRF. Time is training time on Kaggle GPU sessions.}
+\label{tab:base}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\input{tables/t1}
+\end{table}
+
+\subsection{Protocols}
+Table~\ref{tab:prot} gives RMSE and skill by protocol with NARX $(0,1)$. Under P1 only ridge beats persistence (2.3\%); LSTM, ET, GB and XGB lose 3.9, 4.0, 6.9 and 13.4\%. The earliest P1 splits train on only 6,906 rows, which handicaps data-hungry learners, so P1 is a harsh test, not a verdict on the models. The Spearman correlation of RMSE rankings over the 24 unique model--setting pairs is 0.87 between P0 and P1, 0.79 between P0 and P2 and 0.69 between P1 and P2: related but protocol-dependent. LSTM is the best of the six learners on P0 (1.9\%) and GB on P2 (1.8\%). Ridge beats all six learners on P0 and P1. Among the five best P2 runs, none of nine pairwise differences is significant.
+
+\begin{table}[t]
+\caption{RMSE (\ugm) and skill (\%) by protocol, NARX $(0,1)$, absolute target. Skill uses fold-averaged RMSE (Eq.~\ref{eq:skill}); RMSE is comparable only within a column.}
+\label{tab:prot}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\input{tables/t2}
+\end{table}
+
+\subsection{Residual target}
+The residual target lowers RMSE in all 24 model--setting pairs on P2 (Table~\ref{tab:res}). The mean reduction is 1.96 (RF), 1.09 (XGBRF), 0.79 (XGB), 0.54 (LSTM), 0.26 (GB) and 0.25~\ugm\ (ET). Skill is positive in 20 of 24 residual runs against 11 of 24 absolute runs; the four negative residual runs are all XGB, which stays worse than persistence in every fixed setting. Of 30 residual-versus-absolute tests, nine have raw $p<0.05$ and two survive Holm: LSTM with NARX $(0,24)$ ($-0.54$~\ugm) and LSTM with PV. The gain does not depend on the exogenous inputs: with the AR control, the residual target is also lower for all five tree learners (by 0.20 for GB to 1.85~\ugm\ for RF). It also lowers seed variability: the mean seed standard deviation falls from 0.25 to 0.04 for LSTM, 0.14 to 0.06 for RF and 0.16 to 0.05 for XGBRF; ET is unchanged.
+
+The time-shift lag is 1~h for every learner at $h=1$, so it cannot separate models. We therefore track changes directly: the correlation between predicted and observed hourly change is higher for the residual target in all six learners with NARX $(0,1)$ (e.g.\ 0.28 against 0.18 for RF), but stays low (at most 0.31). On the 10\% of hours with the largest changes, persistence has RMSE 62.8 and the residual runs 57.3 to 59.8; on the remaining hours persistence (9.96) beats every learner (10.5 to 22.2). The gain comes from rapid-change hours and is partly offset on calm hours.
+
+\begin{table}[t]
+\caption{Absolute versus residual target, P2. Last column: range of RMSE change (residual minus absolute) over the four fixed settings.}
+\label{tab:res}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\input{tables/t3}
+\end{table}
+
+\subsection{What do the exogenous inputs add?}
+Table~\ref{tab:ar} compares NARX $(0,1)$ with the AR control. The exogenous inputs lower RMSE in 10 of 11 comparisons, by 0.01 to 0.51~\ugm\ (0.1 to 2.3 points of skill); the exception is XGB with the absolute target (+0.03). Only ET with the residual target survives Holm correction ($-0.30$~\ugm, $p_\text{Holm}=0.028$). The effect is largest for the residual target, where the AR-only learners already reach up to 2.3\% skill (GB), so most of the residual-target gain is available without any exogenous input. Permutation importance agrees that wind and rain matter little (Section~\ref{sec:err}). We conclude that the inputs help slightly and consistently in sign, not that they add nothing; this is a P2 result for ridge and tree learners only.
+
+\begin{table}[t]
+\caption{AR-only control versus NARX $(0,1)$, P2, RMSE (\ugm), seed means; $\Delta$ is NARX minus AR; $p_\text{Holm}$ from seed-42 DM tests (11 tests). LSTM not run.}
+\label{tab:ar}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\input{tables/t8}
+\end{table}
+
+\subsection{Per-variable NARX}
+Table~\ref{tab:pv} compares PV with the pre-specified $(0,1)$ setting and the test-chosen best fixed setting. PV has lower RMSE than $(0,1)$ in 10 of 12 cases and lower than the oracle in 8 of 12. Excluding LSTM with the absolute target, the change against the oracle ranges from $-0.51$ to $+0.14$~\ugm. Against the best fixed run, 2 of 12 tests have raw $p<0.05$ and only one survives Holm: LSTM with the absolute target, where PV is worse. The XGBRF residual gain ($-0.27$~\ugm) has $p=0.039$ raw and 0.43 corrected.
+
+LSTM with PV and the absolute target fails: RMSE 31.65 (standard deviation 1.87 over seeds) against 21.8 to 22.4 for the fixed settings, while the same inputs with the residual target give 21.56. At most 0.23\% of 2014 values in any input column lie outside the training range, so it is not plain extrapolation, and clipping standardised inputs to $\pm5\sigma$ did not repair it (30.24). Training RMSE is about as high as the test RMSE, which points to an optimisation failure, but we do not know the cause. The planned leave-one-variable-group-out study (S14) and the control with all seven variables at $(0,1)$ (S13a--c), which would separate extra variables from per-variable delays, did not finish. We therefore cannot attribute the PV gains to either change.
+
+\begin{table}[t]
+\caption{Fixed versus per-variable (PV) NARX, P2, RMSE (\ugm). Oracle is the best fixed setting on test data. $\Delta$ is PV minus the reference.}
+\label{tab:pv}
+\centering\footnotesize\setlength{\tabcolsep}{2.4pt}
+\input{tables/t4}
+\end{table}
+
+\subsection{Gap policies}
+Table~\ref{tab:gap} compares drop and impute on all 8,661 test rows and on the 711 gap rows. Imputation lowers RMSE on the gap rows in 9 of 12 runs, most clearly for RF (36.69 to 20.40, absolute target), XGBRF (26.25 to 19.63) and XGB (24.38 to 20.38); it is worse for LSTM (absolute) and ET (both targets). Over all rows impute is lower in 7 of 12 runs, and no drop-versus-impute difference is significant (raw $p\ge0.17$). Because gap rows are 8\% of the test set, the effect on the overall RMSE is at most 1.7~\ugm\ (RF) and usually below 0.2. On the 7,950 non-gap rows, the three policies differ by at most 0.75~\ugm. Impute also adds two indicator features, so its effect is not purely a gap-handling effect. Gap handling therefore matters where gaps occur, but no policy is shown to be better overall.
+
+\begin{table}[t]
+\caption{RMSE (\ugm) by gap policy, NARX $(0,1)$, seed 42, P2. Drop and impute score the same rows; $p$ is the raw DM $p$-value for drop versus impute on all rows (all Holm-adjusted values are 1).}
+\label{tab:gap}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\input{tables/t5}
+\end{table}
+
+\subsection{Horizons}
+Persistence RMSE grows from 22.14 at 1~h to 42.60, 62.00, 83.08 and 100.20~\ugm\ at 3, 6, 12 and 24~h. The best learner's RMSE is 21.41 (LSTM residual), 40.81, 57.71, 73.71 and 85.17 (XGBRF residual) at the same horizons. Skill rises with horizon for all 12 model--target rows (Fig.~\ref{fig:hor}): from $-6.9$ to $+3.3\%$ at 1~h to 9.2 to 15.0\% at 24~h. XGBRF residual (15.0\%) and GB residual (14.7\%) are highest at 24~h, while LSTM residual falls from 11.3\% at 12~h to 9.8\% at 24~h. These runs use NARX $(0,1)$, one seed and no significance tests.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_horizon_skill.png}
+\caption{Skill over persistence by horizon, P2, NARX $(0,1)$. Solid: absolute target; dashed: residual.}
+\label{fig:hor}
+\end{figure}
+
+\subsection{Ablation}
+Table~\ref{tab:abl} adds one change at a time to the NARX $(0,1)$ absolute baseline (seed 42, 8,661 rows; impute is the gap policy fixed in advance). The residual target alone accounts for most of the gain: RF falls from 23.79 to 21.44 and XGB from 23.17 to 22.24. Adding PV and impute lowers RMSE a little further for the five tree learners (RF 21.44 to 21.14, XGB 22.24 to 21.55), and for LSTM the residual target alone is best (21.48 against 21.67 with all changes). Imputation alone is mixed (RF $-1.69$, ET $-0.13$, GB $-0.20$; LSTM $+0.13$, XGBRF $+0.14$, XGB level); the RF gain is explained by the gap rows above. The lowest RMSE, 21.14 (RF, all changes), is 4.5\% below persistence, but it is the minimum over 36 test-evaluated cells and no significance test was run on impute runs, so we treat it as optimistic.
+
+\begin{table}[t]
+\caption{Ablation on P2, RMSE (\ugm), NARX $(0,1)$ baseline, seed 42, 8,661 rows. Best per row in bold.}
+\label{tab:abl}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\input{tables/t7}
+\end{table}
+
+\subsection{Error analysis and importance}\label{sec:err}
+The runs analysed are, per family, the one with the lowest test RMSE (absolute and residual LSTM; absolute and residual trees), so the analysis describes best cases. On the 434 hours at or above the 95th percentile of observed PM2.5, persistence has RMSE 43.9 against 45.2 to 48.3 for the focus runs, which under-predict by 12.9 to 18.5~\ugm\ on average (persistence 6.4). Above 150~\ugm\ the RMSE is 34.8 to 35.4 for the runs and 35.4 for persistence. The learners are slightly better below 75 (14.1 to 15.1 against 15.4) and between 75 and 150 (18.8 to 19.6 against 20.3). Winter has the largest errors for all (27.6 to 28.9; persistence 28.3) and summer the smallest (14.6 to 14.9; persistence 14.7) (Fig.~\ref{fig:err}).
+
+Permutation importance~\cite{breiman2001} (increase in test RMSE when a variable group is shuffled) is dominated by the three most recent PM2.5 lags: 102.5~\ugm\ for the ET run and 107.5 for the LSTM run with the absolute target. In the ET run the next group is DEWP (1.4); in the LSTM run, which has only wind and rain, Iws gives 0.05 and Ir 0.02. Across the four focus runs Iws stays at or below 0.25 and Ir at or below 0.11. (For residual runs the PM2.5 group also scrambles the anchor $y(t)$, so its value is not compared.) Mean absolute SHAP values~\cite{lundberg2017} (summed over lags, 2,000 sampled test rows) agree: for the GB absolute run with PV, PM2.5 contributes 74.7, wind direction 3.4 and DEWP 2.0. For the XGB residual run with PV, which explains the change, TEMP (10.7), DEWP (9.3) and wind direction (5.8) are comparable to PM2.5 (22.4). Wind speed has a larger SHAP value (8.6) only in the XGB run with NARX $(24,24)$, which uses 24 lags of it. Small importance does not mean zero effect, as the AR control shows.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{fig_timeshift_errors.png}
+\caption{First 72 test hours of 2014, RMSE by PM2.5 level and RMSE on the top 5\% hours for persistence and the best-on-test run of each family.}
+\label{fig:err}
+\end{figure*}
+
+\section{Discussion}
+Table~\ref{tab:hyp} states each hypothesis and its outcome. For this station and data, the answer to the title question is ``partly, and modestly''. The wind and rain terms give small, mostly non-significant gains over an AR-only control (0.01 to 0.51~\ugm; one of 11 survives correction) and permutation importance is low, whereas the choice among the four fixed settings exceeds seed noise for LSTM, RF and ET. A ridge regression is within 0.12~\ugm\ of the best absolute-target learner on P2. What helps most is anchoring the forecast to the last observation, which the residual target does by construction and which works without exogenous inputs. That fits the finding that gains concentrate on rapid-change hours. A plausible but untested reason that trees gain most is that piecewise-constant trees reproduce the identity map $y(t{+}1)\approx y(t)$ only coarsely, which the residual target removes; we did not test this. The LSTM, fed one time step, is a feed-forward network on lag features, so the base paper's explanation that its memory cells prefer fewer exogenous inputs is not something our results can examine.
+
+Training cost is a separate axis. On P2, XGB and XGBRF train in under one second, ET in 9.7~s, GB in 24.9~s, LSTM in 25.7~s and RF in 32.0~s (Kaggle GPU sessions, NARX $(0,1)$). Because the accuracy gaps among the best learners are within noise, cheap models such as XGBRF with a residual target, or ridge, are reasonable edge candidates, though we ran no edge hardware. Skill grows with horizon, most likely because persistence degrades quickly while the learners degrade more slowly.
+
+\begin{table}[t]
+\caption{Hypotheses and outcomes.}
+\label{tab:hyp}
+\centering\footnotesize
+\begin{tabular}{@{}p{0.36\columnwidth}p{0.58\columnwidth}@{}}
+\toprule
+Hypothesis & Outcome \\
+\midrule
+H1 Persistence is much closer to the models than R$^2$ and IA suggest. & Supported. IA 0.9808 against 0.9813 (reproduced) and 0.9815 (reported); best skill 1.8\% on P2. \\
+H2 Ranking differs by protocol and top gaps are not significant. & Supported. Rank correlations 0.69 to 0.87; no pairwise difference among the top five is significant. \\
+H3 Residual target reduces time-shift and helps trees most. & Partly. The lag metric is uninformative; RMSE gain is largest for RF and XGBRF; change correlation rises for all six. \\
+H4 Long exogenous history adds little; extra variables help trees more than LSTM. & Not supported for history: setting range exceeds seed noise for LSTM, RF, ET; exogenous terms give small gains over AR. Second part untestable (control unfinished). \\
+H5 Skill shrinks with horizon; imputation beats dropping rows on gap windows. & Skill part not supported: skill grows. Imputation: better on gap rows in 9 of 12 runs, not significant overall. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and threats to validity}\label{sec:lim}
+\emph{Scope.} One station, one city, one data set and one test year (8,661 autocorrelated hours) for P2; no other cities or years. The related-work description of PM2.5 studies other than~\cite{huang2018} rests on~\cite{moursi2021}'s summaries and titles.\\
+\emph{Statistics.} Seeds are limited to three and only on P2 and the AR control; gap, horizon and ablation experiments use NARX $(0,1)$ and one seed, and all Diebold--Mariano tests use seed-42 predictions, with a normal reference and no small-sample correction. Holm results depend on family size (the 65-test family contains clearly poor runs, which makes it conservative or not depending on the question). The skill-versus-seed comparison uses the range over four settings against a standard deviation over three seeds, which is only a rough guide.\\
+\emph{Selection effects.} The oracle reference, the focus runs of the error analysis and the minimum in the ablation (21.14) are chosen on test data, which favours the fixed side of the PV comparison and makes the error analysis and headline minimum optimistic.\\
+\emph{Controls.} The AR control omits the LSTM and uses ridge and the tree learners only. PV mixes extra variables with new delays and orders, the LSTM failure with PV and absolute targets is unexplained, and S13 and S14 did not finish. PV was searched with an XGB proxy and default parameters, and is evaluated on P2 only because the search used 2013 labels.\\
+\emph{Protocols and gaps.} P1 starts with small training sets. Gap rows are 8\% of the test set, and the impute policy adds indicator features that confound its effect. The 167 reproduction rows have no test-row hash or saved predictions.\\
+\emph{Models and compute.} The LSTM sees one time step and no hyperparameters were tuned for any learner. Training times come from different devices, LSTM results can differ slightly between CPU and GPU and across re-runs, and XGBRF is deprecated in recent XGBoost releases. We did not reproduce the edge-device experiments or sensor calibration of the base paper.
+
+\section{Conclusion}
+Against a persistence baseline and a time-respecting split, the NARX-hosted learners of~\cite{moursi2021} improve RMSE by at most 2.2\% on 2014 (1.8\% with a pre-specified setting), and three of six are worse than copying the last hour. A residual target lowers RMSE in every model and fixed setting we tested, with or without exogenous inputs, and yields the only learner significantly better than persistence after correction (LSTM, NARX $(0,1)$). The wind and rain inputs add small, mostly non-significant gains over an AR-only control; per-variable settings and gap policies change RMSE by amounts comparable to seed noise overall, though imputation helps on gap-spanning hours. Future work should finish the two controls, add the LSTM to the AR control, repeat the study on other stations and years, and test residual targets on edge hardware.
+
+\section*{Reproducibility}
+The archive contains \texttt{configs/} (seeds, LSTM parameters, search space, selected settings), \texttt{src/} (features, splits, models, runner, merge, tests, analysis, the AR control \texttt{ar\_control.py}, \texttt{revision\_tables.py} and table/figure scripts), \texttt{results/all\_results.csv}, \texttt{results/shards/}, \texttt{results/preds/}, \texttt{results/tables/} and \texttt{results/figures/}. Reproduction-stage code (\texttt{data\_utils.py}, \texttt{models.py}, \texttt{metrics.py}) was written by us and extended here.
+
+\balance
+\begin{thebibliography}{99}
+\bibitem{moursi2021} A. S. Moursi, N. El-Fishawy, S. Djahel, and M. A. Shouman, ``An IoT enabled system for enhanced air quality monitoring and prediction on the edge,'' \emph{Complex Intell. Syst.}, vol. 7, pp. 2923--2947, 2021, doi:10.1007/s40747-021-00476-w.
+\bibitem{liang2015} X. Liang, T. Zou, B. Guo \emph{et al.}, ``Assessing Beijing's PM2.5 pollution: severity, weather impact, APEC and winter heating,'' \emph{Proc. R. Soc. A}, vol. 471, no. 2182, p. 20150257, 2015.
+\bibitem{huang2018} C.-J. Huang and P.-H. Kuo, ``A deep CNN-LSTM model for particulate matter (PM2.5) forecasting in smart cities,'' \emph{Sensors}, vol. 18, no. 7, p. 2220, 2018.
+\bibitem{li2017} X. Li, L. Peng, X. Yao \emph{et al.}, ``Long short-term memory neural network for air pollutant concentration predictions: method development and evaluation,'' \emph{Environ. Pollut.}, vol. 231, pp. 997--1004, 2017.
+\bibitem{ma2020} J. Ma, Z. Yu, Y. Qu \emph{et al.}, ``Application of the XGBoost machine learning method in PM2.5 prediction: a case study of Shanghai,'' \emph{Aerosol Air Qual. Res.}, vol. 20, pp. 128--138, 2020.
+\bibitem{biancofiore2017} F. Biancofiore, M. Busilacchio, M. Verdecchia \emph{et al.}, ``Recursive neural network model for analysis and forecast of PM10 and PM2.5,'' \emph{Atmos. Pollut. Res.}, vol. 8, pp. 652--659, 2017.
+\bibitem{li2020} T. Li, M. Hua, and X. Wu, ``A hybrid CNN-LSTM model for forecasting particulate matter (PM2.5),'' \emph{IEEE Access}, vol. 8, pp. 26933--26940, 2020.
+\bibitem{yang2020} G. Yang, H. Lee, and G. Lee, ``A hybrid deep learning model to forecast particulate matter concentration levels in Seoul, South Korea,'' \emph{Atmosphere}, vol. 11, no. 4, p. 348, 2020.
+\bibitem{moursi2019} A. S. Moursi, M. Shouman, E. E. Hemdan, and N. El-Fishawy, ``PM2.5 concentration prediction for air pollution using machine learning algorithms,'' \emph{Menoufia J. Electron. Eng. Res.}, vol. 28, pp. 349--354, 2019.
+\bibitem{nelles2001} O. Nelles, \emph{Nonlinear System Identification}. Berlin, Germany: Springer, 2001.
+\bibitem{xie2018} J. Xie and Q. Wang, ``Benchmark machine learning approaches with classical time series approaches on the blood glucose level prediction challenge,'' in \emph{CEUR Workshop Proc.}, 2018, pp. 97--102.
+\bibitem{bergmeir2012} C. Bergmeir and J. M. Ben\'{\i}tez, ``On the use of cross-validation for time series predictor evaluation,'' \emph{Inf. Sci.}, vol. 191, pp. 192--213, 2012.
+\bibitem{bergmeir2018} C. Bergmeir, R. J. Hyndman, and B. Koo, ``A note on the validity of cross-validation for evaluating autoregressive time series prediction,'' \emph{Comput. Stat. Data Anal.}, vol. 120, pp. 70--83, 2018.
+\bibitem{cerqueira2020} V. Cerqueira, L. Torgo, and I. Mozeti\v{c}, ``Evaluating time series forecasting models: an empirical study on performance estimation methods,'' \emph{Mach. Learn.}, vol. 109, pp. 1997--2028, 2020.
+\bibitem{hewamalage2023} H. Hewamalage, K. Ackermann, and C. Bergmeir, ``Forecast evaluation for data scientists: common pitfalls and best practices,'' \emph{Data Min. Knowl. Discov.}, vol. 37, pp. 788--832, 2023.
+\bibitem{hyndman2006} R. J. Hyndman and A. B. Koehler, ``Another look at measures of forecast accuracy,'' \emph{Int. J. Forecast.}, vol. 22, no. 4, pp. 679--688, 2006.
+\bibitem{lopezdeprado2018} M. L\'opez de Prado, \emph{Advances in Financial Machine Learning}. Hoboken, NJ, USA: Wiley, 2018.
+\bibitem{murphy1988} A. H. Murphy, ``Skill scores based on the mean square error and their relationships to the correlation coefficient,'' \emph{Mon. Weather Rev.}, vol. 116, no. 12, pp. 2417--2424, 1988.
+\bibitem{box2015} G. E. P. Box, G. M. Jenkins, G. C. Reinsel, and G. M. Ljung, \emph{Time Series Analysis: Forecasting and Control}, 5th ed. Hoboken, NJ, USA: Wiley, 2015.
+\bibitem{little2019} R. J. A. Little and D. B. Rubin, \emph{Statistical Analysis with Missing Data}, 3rd ed. Hoboken, NJ, USA: Wiley, 2019.
+\bibitem{junninen2004} H. Junninen, H. Niska, K. Tuppurainen, J. Ruuskanen, and M. Kolehmainen, ``Methods for imputation of missing values in air quality data sets,'' \emph{Atmos. Environ.}, vol. 38, no. 18, pp. 2895--2907, 2004.
+\bibitem{diebold1995} F. X. Diebold and R. S. Mariano, ``Comparing predictive accuracy,'' \emph{J. Bus. Econ. Stat.}, vol. 13, no. 3, pp. 253--263, 1995.
+\bibitem{newey1987} W. K. Newey and K. D. West, ``A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix,'' \emph{Econometrica}, vol. 55, no. 3, pp. 703--708, 1987.
+\bibitem{kunsch1989} H. R. K\"unsch, ``The jackknife and the bootstrap for general stationary observations,'' \emph{Ann. Stat.}, vol. 17, no. 3, pp. 1217--1241, 1989.
+\bibitem{holm1979} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Stat.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{pedregosa2011} F. Pedregosa \emph{et al.}, ``Scikit-learn: machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{chen2016} T. Chen and C. Guestrin, ``XGBoost: a scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD}, 2016, pp. 785--794.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol. 45, pp. 5--32, 2001.
+\bibitem{geurts2006} P. Geurts, D. Ernst, and L. Wehenkel, ``Extremely randomized trees,'' \emph{Mach. Learn.}, vol. 63, no. 1, pp. 3--42, 2006.
+\bibitem{friedman2001} J. H. Friedman, ``Greedy function approximation: a gradient boosting machine,'' \emph{Ann. Stat.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{hochreiter1997} S. Hochreiter and J. Schmidhuber, ``Long short-term memory,'' \emph{Neural Comput.}, vol. 9, no. 8, pp. 1735--1780, 1997.
+\bibitem{abadi2016} M. Abadi \emph{et al.}, ``TensorFlow: a system for large-scale machine learning,'' in \emph{Proc. 12th USENIX OSDI}, 2016, pp. 265--283.
+\bibitem{willmott1985} C. J. Willmott \emph{et al.}, ``Statistics for the evaluation and comparison of models,'' \emph{J. Geophys. Res.}, vol. 90, no. C5, p. 8995, 1985.
+\bibitem{lundberg2017} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Adv. Neural Inf. Process. Syst. 30}, 2017, pp. 4765--4774.
+\end{thebibliography}
+\end{document}

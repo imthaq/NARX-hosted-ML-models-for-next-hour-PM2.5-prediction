@@ -53,18 +53,25 @@ def main():
     pairs, fam = [], {}
     pers = "PERSIST|none|absolute"
     for i in R.index:
+        if "ALL7" in i: continue                                         # ALL7_d0_o1 only enters its own families below
         if i != pers and pers in R.index: pairs.append((i, pers)); fam[(i, pers)] = "vs_persistence"
     for i in R.index:                                                    # residual vs absolute, same model/setting
-        if i.endswith("|residual") and i.replace("|residual", "|absolute") in R.index:
+        if "ALL7" not in i and i.endswith("|residual") and i.replace("|residual", "|absolute") in R.index:
             pairs.append((i, i.replace("|residual", "|absolute"))); fam[pairs[-1]] = "residual_vs_absolute"
     for m in R["model"].unique():                                        # PV vs best fixed (same model, target)
         for t in ["absolute", "residual"]:
             sub = R[(R.model == m) & (R.target == t)]
-            fx, pv = sub[sub.setting != "PV"], sub[sub.setting == "PV"]
+            fx, pv = sub[~sub.setting.isin(["PV", "ALL7_d0_o1"])], sub[sub.setting == "PV"]
             if len(fx) and len(pv):
                 pairs.append((pv["RMSE"].idxmin(), fx["RMSE"].idxmin())); fam[pairs[-1]] = "pv_vs_best_fixed"
-    top = R[~R.model.isin(["PERSIST", "SNAIVE"])].nsmallest(5, "RMSE").index   # top-5 pairwise
+    top = R[~R.model.isin(["PERSIST", "SNAIVE"]) & (R.setting != "ALL7_d0_o1")].nsmallest(5, "RMSE").index   # top-5 pairwise
     for pr in itertools.combinations(top, 2): pairs.append(pr); fam.setdefault(pr, "top5_pairwise")
+    # S13: separate the two changes inside PV (same model, same target, seed 42)
+    for m in R["model"].unique():
+        for t in ["absolute", "residual"]:
+            a7, b2, c = f"{m}|ALL7_d0_o1|{t}", f"{m}|NARX_d0_o1|{t}", f"{m}|PV|{t}"
+            if a7 in R.index and b2 in R.index: pairs.append((a7, b2)); fam[pairs[-1]] = "extra_vars_vs_wind_rain"
+            if c in R.index and a7 in R.index: pairs.append((c, a7)); fam[pairs[-1]] = "pv_dq_vs_all7_fixed"
     out = []
     for a, b in dict.fromkeys(pairs):
         ya, pa, ta = load(R.loc[a]); yb, pb, tb = load(R.loc[b])
